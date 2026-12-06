@@ -303,6 +303,46 @@ export function renderQuickReplies(scriptReplies, standardReplies) {
     populateContainer(rightList, standardReplies, translate('没有可用的快速回复', 'qra_empty_standard'));
 }
 
+let backdropRaf1 = 0;
+let backdropRaf2 = 0;
+
+function cancelBackdropBlurSchedule() {
+    if (backdropRaf1) {
+        cancelAnimationFrame(backdropRaf1);
+        backdropRaf1 = 0;
+    }
+    if (backdropRaf2) {
+        cancelAnimationFrame(backdropRaf2);
+        backdropRaf2 = 0;
+    }
+}
+
+function showBackdropTwoStage(backdrop) {
+    if (!backdrop) return;
+    cancelBackdropBlurSchedule();
+
+    // 第 1 阶段（当前帧）：仅挂载透明无模糊遮罩，不阻塞菜单首帧绘制
+    backdrop.classList.remove('qr-backdrop-blurred');
+    backdrop.classList.add('visible');
+
+    // 第 2 阶段（首帧绘制完成后的下一帧）：再激活全屏模糊并淡入
+    backdropRaf1 = requestAnimationFrame(() => {
+        backdropRaf1 = 0;
+        if (!sharedState.menuVisible) return;
+        backdropRaf2 = requestAnimationFrame(() => {
+            backdropRaf2 = 0;
+            if (!sharedState.menuVisible || !backdrop.classList.contains('visible')) return;
+            backdrop.classList.add('qr-backdrop-blurred');
+        });
+    });
+}
+
+function hideBackdropImmediate(backdrop) {
+    cancelBackdropBlurSchedule();
+    if (!backdrop) return;
+    backdrop.classList.remove('qr-backdrop-blurred', 'visible');
+}
+
 export function updateMenuVisibilityUI() {
     const { menu, rocketButton, backdrop } = sharedState.domElements;
     const show = sharedState.menuVisible;
@@ -360,15 +400,15 @@ export function updateMenuVisibilityUI() {
             rocketButton.classList.add('qr-avatar-rotated');
         }
 
-        // 遮罩层
+        // 遮罩层：首帧先显示菜单，下一帧再激活背景模糊，避免全屏模糊阻塞首帧响应
         if (settings?.enableBackdrop && backdrop) {
-            backdrop.classList.add('visible');
+            showBackdropTwoStage(backdrop);
+        } else {
+            hideBackdropImmediate(backdrop);
         }
     } else {
         menu.classList.remove('visible');
-        if (sharedState.domElements.backdrop) {
-            sharedState.domElements.backdrop.classList.remove('visible');
-        }
+        hideBackdropImmediate(sharedState.domElements.backdrop);
         rocketButton.classList.remove('active');
         rocketButton.classList.remove('qr-avatar-rotated');
         applyWhitelistDOMChanges();
@@ -575,7 +615,10 @@ function renderOnboardingHeader(menuContainer, settings) {
         applyThemeStyles(); // 立即应用 CSS 变量，无需保存即可预览
         // 同时同步设置面板中的下拉框（如果存在）
         const settingDd = document.getElementById(Constants.ID_UI_THEME_DROPDOWN);
-        if (settingDd) settingDd.value = settings.uiTheme;
+        if (settingDd) {
+            settingDd.value = settings.uiTheme;
+            settingDd.dispatchEvent(new Event('qr:sync'));
+        }
     });
 
     // 1.5 图标来源切换
@@ -634,8 +677,8 @@ function renderOnboardingHeader(menuContainer, settings) {
         // 实时控制 backdrop 显隐
         const backdrop = sharedState.domElements.backdrop;
         if (backdrop) {
-            if (settings.enableBackdrop) backdrop.classList.add('visible');
-            else backdrop.classList.remove('visible');
+            if (settings.enableBackdrop) showBackdropTwoStage(backdrop);
+            else hideBackdropImmediate(backdrop);
         }
         // 同步设置面板
         const settingCheck = document.getElementById(Constants.ID_BACKDROP_ENABLED_CHECKBOX);

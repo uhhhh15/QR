@@ -8,6 +8,7 @@ import { setupEventListeners as setupMenuEvents, handleQuickReplyClick } from '.
 import { Logger, LogCategory } from './logger.js';
 import { getCurrentLocale, addLocaleData, translate, applyLocale } from '../../../i18n.js';
 import { dictionaries } from './dict.js';
+import { enhanceSettingsSelects, syncSettingsSelects } from './custom-select.js';
 
 // 定义默认设置结构
 const DEFAULT_SETTINGS = {
@@ -30,6 +31,7 @@ const DEFAULT_SETTINGS = {
     enableAvatarRotation: false, // 控制头像是否在打开弹窗时旋转
     defaultQrButtonsDisabledOnce: false, // 是否已执行过"取消 Default 快速回复套 Buttons 勾选"
     menuCleanerPlacementApplied: false, // 是否已完成菜单精简器的默认排序注入（只注入一次，之后尊重用户拖动）
+    settingsPanelPlacementVersion: 0, // 菜单精简器扩展设置面板栏位/相邻排序迁移版本（一次性迁移，之后尊重用户拖动）
 };
 
 // --- 移除顶层的设置初始化逻辑 ---
@@ -58,6 +60,11 @@ const MENU_CLEANER_SEND_BUTTON_KEY = '#send_but';
 const MENU_CLEANER_STOP_BUTTON_KEY = '#mes_stop';
 const MENU_CLEANER_ROCKET_LEGACY_LABEL = 'QR助手小火箭';
 
+const MENU_CLEANER_EXT_SETTINGS_GROUP = 'extensionsSettings';
+const MENU_CLEANER_QR_SETTINGS_KEY = '#qr--settings';
+const MENU_CLEANER_QRA_SETTINGS_KEY = `#${Constants.ID_SETTINGS_CONTAINER}`;
+const MENU_CLEANER_SETTINGS_PLACEMENT_VERSION = 1;
+
 function sortMenuCleanerOrderKeys(map) {
     return Object.keys(map).sort((a, b) => map[a] - map[b]);
 }
@@ -73,6 +80,114 @@ function moveMenuCleanerKeyBeforeSendButton(map, key) {
     const index = keys.indexOf(MENU_CLEANER_SEND_BUTTON_KEY);
     keys.splice(index === -1 ? keys.length : index, 0, key);
     keys.forEach((k, i) => { map[k] = i; });
+}
+
+function isMenuCleanerKeyRightAfter(map, anchorKey, key) {
+    const keys = sortMenuCleanerOrderKeys(map);
+    const anchorIndex = keys.indexOf(anchorKey);
+    return anchorIndex !== -1 && keys[anchorIndex + 1] === key;
+}
+
+function moveMenuCleanerKeyAfter(map, anchorKey, key) {
+    const keys = sortMenuCleanerOrderKeys(map).filter((k) => k !== key);
+    const anchorIndex = keys.indexOf(anchorKey);
+    keys.splice(anchorIndex === -1 ? keys.length : anchorIndex + 1, 0, key);
+    keys.forEach((k, i) => { map[k] = i; });
+}
+
+// 一次性迁移：让 QR助手设置项与快速回复设置项同栏且紧跟其后，之后尊重用户手动拖动。
+// 返回 null 表示精简器的扩展设置排序表尚未就绪；true/false 表示本次是否有改动。
+function ensureSettingsPanelOrderInMenuCleaner(menuCleaner) {
+    const context = window.SillyTavern.getContext();
+    const qrSettings = context.extensionSettings[Constants.EXTENSION_NAME];
+    if (Number(qrSettings?.settingsPanelPlacementVersion || 0) >= MENU_CLEANER_SETTINGS_PLACEMENT_VERSION) {
+        return false;
+    }
+
+    const order = menuCleaner.settings?.order?.[MENU_CLEANER_EXT_SETTINGS_GROUP];
+    if (!order || !(MENU_CLEANER_QR_SETTINGS_KEY in order)) return null;
+
+    const qrKey = MENU_CLEANER_QR_SETTINGS_KEY;
+    const qraKey = MENU_CLEANER_QRA_SETTINGS_KEY;
+    let changed = false;
+
+    // 1. 栏位对齐：跟随快速回复的当前栏位
+    const columnMap = menuCleaner.settings.column;
+    const qrColumn = columnMap?.[qrKey];
+    if (qrColumn !== undefined && qrColumn !== null) {
+        if (!menuCleaner.settings.column) {
+            menuCleaner.settings.column = {};
+        }
+        if (menuCleaner.settings.column[qraKey] !== qrColumn) {
+            menuCleaner.settings.column[qraKey] = qrColumn;
+            changed = true;
+        }
+    } else if (columnMap && qraKey in columnMap) {
+        delete columnMap[qraKey];
+        changed = true;
+    }
+
+    const nativeColumnMap = menuCleaner.settings.nativeColumn;
+    const qrNativeColumn = nativeColumnMap?.[qrKey];
+    if (qrNativeColumn !== undefined && qrNativeColumn !== null && nativeColumnMap[qraKey] !== qrNativeColumn) {
+        nativeColumnMap[qraKey] = qrNativeColumn;
+        changed = true;
+    }
+
+    // 2. 顺序对齐：紧跟在快速回复之后
+    if (!isMenuCleanerKeyRightAfter(order, qrKey, qraKey)) {
+        moveMenuCleanerKeyAfter(order, qrKey, qraKey);
+        changed = true;
+    }
+
+    const nativeOrder = menuCleaner.settings.nativeOrder?.[MENU_CLEANER_EXT_SETTINGS_GROUP];
+    if (nativeOrder
+        && qrKey in nativeOrder
+        && !isMenuCleanerKeyRightAfter(nativeOrder, qrKey, qraKey)) {
+        moveMenuCleanerKeyAfter(nativeOrder, qrKey, qraKey);
+        changed = true;
+    }
+
+    if (qrSettings) {
+        qrSettings.settingsPanelPlacementVersion = MENU_CLEANER_SETTINGS_PLACEMENT_VERSION;
+        context.saveSettingsDebounced?.();
+    }
+
+    return changed;
+}
+
+let settingsPanelSyncTimer = null;
+
+function scheduleSettingsPanelOrderSync(retries) {
+    if (retries <= 0) return;
+    clearTimeout(settingsPanelSyncTimer);
+    settingsPanelSyncTimer = setTimeout(() => {
+        settingsPanelSyncTimer = null;
+        syncSettingsPanelOrderWithMenuCleaner(retries - 1);
+    }, 1000);
+}
+
+function syncSettingsPanelOrderWithMenuCleaner(retries = 120) {
+    const menuCleaner = window.__mc3;
+    if (!menuCleaner?.settings || typeof menuCleaner.applyAll !== 'function') {
+        scheduleSettingsPanelOrderSync(retries);
+        return;
+    }
+
+    const changed = ensureSettingsPanelOrderInMenuCleaner(menuCleaner);
+    if (changed === null) {
+        scheduleSettingsPanelOrderSync(retries);
+        return;
+    }
+
+    clearTimeout(settingsPanelSyncTimer);
+    settingsPanelSyncTimer = null;
+
+    if (changed) {
+        menuCleaner.save?.();
+        menuCleaner.applyAll?.();
+        Logger.info(LogCategory.SYSTEM, '已同步菜单精简器中 QR助手设置面板栏位与相邻顺序');
+    }
 }
 
 // 返回 null 表示精简器的排序表尚未就绪；true/false 表示本次是否有改动。
@@ -164,6 +279,8 @@ function syncRocketWithMenuCleaner(retries = 120) {
         return;
     }
 
+    let settingsPanelChanged = ensureSettingsPanelOrderInMenuCleaner(menuCleaner);
+
     // 迁移：移除旧版本自动写入的“始终排除”规则，让小火箭重新参与排序
     let legacyExclusionRemoved = false;
     try {
@@ -180,9 +297,14 @@ function syncRocketWithMenuCleaner(retries = 120) {
         Logger.debug(LogCategory.SYSTEM, '移除菜单精简器的始终排除规则失败', err);
     }
 
-    if (changed) {
+    if (changed || settingsPanelChanged === true) {
         menuCleaner.save?.();
-        Logger.info(LogCategory.SYSTEM, '已将小火箭和停止按钮默认排在发送按钮左侧（可在菜单精简器中自定义排序）');
+        if (changed) {
+            Logger.info(LogCategory.SYSTEM, '已将小火箭和停止按钮默认排在发送按钮左侧（可在菜单精简器中自定义排序）');
+        }
+        if (settingsPanelChanged === true) {
+            Logger.info(LogCategory.SYSTEM, '已同步菜单精简器中 QR助手设置面板栏位与相邻顺序');
+        }
     }
 
     // 小火箭是运行时新插入的元素，必须让精简器立即扫描一次，
@@ -191,6 +313,17 @@ function syncRocketWithMenuCleaner(retries = 120) {
     menuCleaner.applyAll?.();
 
     disableMenuCleanerQrFold(menuCleaner);
+
+    if (settingsPanelChanged === null) {
+        settingsPanelChanged = ensureSettingsPanelOrderInMenuCleaner(menuCleaner);
+        if (settingsPanelChanged === true) {
+            menuCleaner.save?.();
+            menuCleaner.applyAll?.();
+            Logger.info(LogCategory.SYSTEM, '已同步菜单精简器中 QR助手设置面板栏位与相邻顺序');
+        } else if (settingsPanelChanged === null && retries > 0) {
+            scheduleSettingsPanelOrderSync(retries);
+        }
+    }
 }
 
 // 专门用于初始化/合并设置的函数
@@ -366,6 +499,7 @@ function initializePlugin() {
 
         // 加载设置并应用 (现在读取到的一定是正确的数据)
         loadAndApplySettings();
+        syncSettingsSelects();
         setupEventListeners();
         setupMenuEvents();
 
@@ -398,17 +532,20 @@ function performInitialization() {
     initializePlugin();
     pluginInitialized = true;
 
-    // 初始 DOM 快照
-    setTimeout(() => {
-        Logger.info(LogCategory.CORE, '插件初始化完成 - 初始 DOM 快照:', {
-            domStructure: Logger.getDomStructure('send_form')
-        });
-    }, 1000);
+    // 初始 DOM 快照（仅开发者调试模式开启）
+    if (Logger.isDebugEnabled()) {
+        setTimeout(() => {
+            Logger.debug(LogCategory.CORE, '插件初始化完成 - 初始 DOM 快照:', {
+                domStructure: Logger.getDomStructure('send_form')
+            });
+        }, 1000);
+    }
 
     // 添加设置抽屉的点击监听器，打开面板时自动刷新白名单列表
     const settingsDrawer = document.querySelector(`#${Constants.ID_SETTINGS_CONTAINER} .inline-drawer-toggle`);
     if (settingsDrawer) {
         settingsDrawer.addEventListener('click', () => {
+            syncSettingsSelects();
             // 延迟执行以确保动画开始或状态更新 (面板展开需要时间)
             setTimeout(() => {
                 if (typeof populateWhitelistManagementUI === 'function') {
@@ -444,28 +581,49 @@ function handleChatLoaded() {
     }, 500);
 }
 
-(function () {
-    // 注入设置面板 (Settings Drawer) - 修改注入目标为 #qr_container
-    const injectSettings = () => {
-        const targetContainer = document.getElementById('qr_container');
-        if (targetContainer) {
-            const settingsHtml = createSettingsHtml();
-            targetContainer.insertAdjacentHTML('beforeend', settingsHtml);
-        } else {
-            // 回退逻辑：如果找不到 qr_container，记录警告并尝试使用旧逻辑（可选，或直接报错）
-            Logger.warn(LogCategory.SYSTEM, '目标容器 #qr_container 未找到');
+function getOrCreateSettingsHost() {
+    let settingsHost = document.getElementById(Constants.ID_SETTINGS_HOST);
+    const qrContainer = document.getElementById('qr_container');
 
-            // 为了兼容性，如果没有找到目标容器，依然尝试注入到 extensions_settings 防止设置彻底丢失
-            let fallbackContainer = document.getElementById('extensions_settings');
+    if (!settingsHost) {
+        settingsHost = document.createElement('div');
+        settingsHost.id = Constants.ID_SETTINGS_HOST;
+        settingsHost.className = 'extension_container';
+    }
+
+    if (!settingsHost.isConnected || (qrContainer && settingsHost.parentElement === qrContainer)) {
+        if (qrContainer?.parentElement) {
+            // 紧跟快速回复容器之后插入独立宿主，避免与 #qr--settings 共用 #qr_container
+            qrContainer.insertAdjacentElement('afterend', settingsHost);
+        } else {
+            Logger.warn(LogCategory.SYSTEM, '目标容器 #qr_container 未找到，使用扩展设置区回退宿主');
+            let fallbackContainer = document.getElementById('extensions_settings2')
+                || document.getElementById('extensions_settings');
             if (!fallbackContainer) {
                 fallbackContainer = document.createElement('div');
                 fallbackContainer.id = 'extensions_settings';
                 fallbackContainer.style.display = 'none';
                 document.body.appendChild(fallbackContainer);
             }
-            const settingsHtml = createSettingsHtml();
-            fallbackContainer.insertAdjacentHTML('beforeend', settingsHtml);
+            fallbackContainer.appendChild(settingsHost);
         }
+    }
+
+    return settingsHost;
+}
+
+(function () {
+    // 注入设置面板 (Settings Drawer) - 使用独立宿主 #qr-assistant-container
+    const injectSettings = () => {
+        const settingsHost = getOrCreateSettingsHost();
+        const existingPanel = document.getElementById(Constants.ID_SETTINGS_CONTAINER);
+        if (!existingPanel) {
+            settingsHost.insertAdjacentHTML('beforeend', createSettingsHtml());
+        } else if (existingPanel.parentElement !== settingsHost) {
+            settingsHost.appendChild(existingPanel);
+        }
+
+        enhanceSettingsSelects(settingsHost);
     };
     injectSettings();
 

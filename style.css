@@ -78,7 +78,7 @@ body.qra-enabled #qr--bar .qrq-mixed-content > :not(.qrq-whitelisted-original) {
 }
 
 /* ===========================================================
-   2.5. 遮罩层样式
+   2.5. 遮罩层样式（两阶段显隐：首帧先出菜单，下一帧激活模糊）
    =========================================================== */
 #quick-reply-backdrop {
     position: fixed;
@@ -88,15 +88,21 @@ body.qra-enabled #qr--bar .qrq-mixed-content > :not(.qrq-whitelisted-original) {
     height: 100vh;
     z-index: 9998; /* 比菜单 (9999) 低一层 */
     background-color: rgba(0, 0, 0, 0.3);
-    backdrop-filter: blur(4px);
-    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     display: none;
     opacity: 0;
-    transition: opacity 0.3s ease;
+    transition: opacity 0.16s ease;
 }
 
 #quick-reply-backdrop.visible {
     display: block;
+    opacity: 0;
+}
+
+#quick-reply-backdrop.visible.qr-backdrop-blurred {
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
     opacity: 1;
 }
 
@@ -970,6 +976,208 @@ body.qra-theme-system {
 }
 
 /* ===========================================================
+   8.1. 设置面板自定义下拉框 (跟随 SillyTavern 主题变量)
+   =========================================================== */
+#qr-assistant-settings .qr-custom-select {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    margin: 5px 0;
+}
+
+#qr-assistant-settings .qr-custom-select-native {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    -moz-appearance: none !important;
+    background: none !important;
+    background-image: none !important;
+    border: 0 !important;
+    z-index: 0 !important;
+}
+
+#qr-assistant-settings .qr-custom-select-trigger {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    box-sizing: border-box;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    min-height: 28px;
+    margin: 0;
+    padding: 4px 9px;
+    appearance: none;
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    border: 1px solid color-mix(
+        in srgb,
+        var(--SmartThemeBorderColor, transparent) 50%,
+        color-mix(in srgb, var(--SmartThemeBodyColor, #888888) 28%, transparent)
+    );
+    border-radius: 6px;
+    background-color: color-mix(
+        in srgb,
+        var(--SmartThemeBlurTintColor, #ffffff) 94%,
+        var(--SmartThemeBodyColor, #333333) 6%
+    );
+    background-color: color-mix(
+        in srgb,
+        rgb(from var(--SmartThemeBlurTintColor, var(--SmartThemeChatTintColor, #222222)) r g b / 0.88) 95%,
+        var(--SmartThemeBodyColor, #dddddd) 5%
+    );
+    background-image: none;
+    color: var(--SmartThemeBodyColor);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--SmartThemeBodyColor, #ffffff) 6%, transparent);
+    font-family: var(--mainFontFamily, inherit);
+    font-size: calc(var(--mainFontSize, 14px) * 0.95);
+    line-height: 1.35;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+#qr-assistant-settings .qr-custom-select-trigger:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--SmartThemeQuoteColor) 65%, var(--SmartThemeBorderColor, transparent));
+    background-color: color-mix(
+        in srgb,
+        var(--SmartThemeBlurTintColor, #ffffff) 90%,
+        var(--SmartThemeQuoteColor, #666666) 10%
+    );
+    background-color: color-mix(
+        in srgb,
+        rgb(from var(--SmartThemeBlurTintColor, var(--SmartThemeChatTintColor, #222222)) r g b / 0.92) 91%,
+        var(--SmartThemeQuoteColor, var(--SmartThemeBodyColor, #dddddd)) 9%
+    );
+}
+
+#qr-assistant-settings .qr-custom-select-trigger:focus-visible,
+#qr-assistant-settings .qr-custom-select.is-open .qr-custom-select-trigger {
+    outline: none;
+    border-color: var(--SmartThemeQuoteColor);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--SmartThemeQuoteColor) 26%, transparent);
+}
+
+#qr-assistant-settings .qr-custom-select.is-disabled .qr-custom-select-trigger,
+#qr-assistant-settings .qr-custom-select-trigger:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+#qr-assistant-settings .qr-custom-select-value {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+body .qr-custom-select-menu {
+    position: fixed;
+    z-index: 100010;
+    box-sizing: border-box;
+    padding: 4px;
+    max-height: 280px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid color-mix(
+        in srgb,
+        var(--SmartThemeBorderColor, transparent) 55%,
+        color-mix(in srgb, var(--SmartThemeBodyColor, #888888) 26%, transparent)
+    );
+    border-radius: 8px;
+    background-color: var(--SmartThemeBlurTintColor, var(--black70a));
+    background-color: rgb(from var(--SmartThemeBlurTintColor, var(--black70a)) r g b / 0.94);
+    color: var(--SmartThemeBodyColor);
+    font-family: var(--mainFontFamily, inherit);
+    font-size: calc(var(--mainFontSize, 14px) * 0.95);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--SmartThemeBodyColor) 32%, transparent) transparent;
+}
+
+body .qr-custom-select-menu[hidden] {
+    display: none !important;
+}
+
+body .qr-custom-select-menu::-webkit-scrollbar {
+    width: 6px;
+}
+
+body .qr-custom-select-menu::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+body .qr-custom-select-menu::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background-color: color-mix(in srgb, var(--SmartThemeBodyColor) 28%, transparent);
+}
+
+body .qr-custom-select-menu::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in srgb, var(--SmartThemeQuoteColor) 65%, var(--SmartThemeBodyColor));
+}
+
+body .qr-custom-select-group-label {
+    padding: 5px 10px 3px;
+    color: var(--SmartThemeEmColor, var(--SmartThemeBodyColor));
+    font-size: 0.85em;
+    font-weight: 600;
+    opacity: 0.8;
+    user-select: none;
+}
+
+body .qr-custom-select-option {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 28px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    color: var(--SmartThemeBodyColor);
+    line-height: 1.35;
+    cursor: pointer;
+    user-select: none;
+    word-break: break-word;
+    transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+body .qr-custom-select-option:hover:not(.is-disabled),
+body .qr-custom-select-option.is-active:not(.is-disabled) {
+    background-color: color-mix(in srgb, var(--SmartThemeQuoteColor) 22%, transparent);
+}
+
+body .qr-custom-select-option.is-selected {
+    background-color: color-mix(in srgb, var(--SmartThemeQuoteColor) 32%, transparent);
+    color: var(--SmartThemeBodyColor);
+    font-weight: 600;
+}
+
+body .qr-custom-select-option.is-selected:hover:not(.is-disabled),
+body .qr-custom-select-option.is-selected.is-active:not(.is-disabled) {
+    background-color: color-mix(in srgb, var(--SmartThemeQuoteColor) 44%, transparent);
+}
+
+body .qr-custom-select-option.is-disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    background-color: transparent;
+}
+
+/* ===========================================================
    9. Tooltip 样式
    =========================================================== */
 #qr-tooltip {
@@ -1236,6 +1444,111 @@ body.qra-theme-system {
 }
 .qr-modal-box .qr-icon-preview-label {
     color: #999;
+}
+
+/* --- 设置项详细说明弹窗（四个问号帮助弹窗自适应 SillyTavern 主题） --- */
+.qr-modal-box#qr-assistant-modal-setting-help {
+    background-color: var(--SmartThemeBlurTintColor, var(--black70a));
+    background-color: rgb(from var(--SmartThemeBlurTintColor, var(--black70a)) r g b / 0.95);
+    border: 1px solid color-mix(
+        in srgb,
+        var(--SmartThemeBorderColor, transparent) 55%,
+        color-mix(in srgb, var(--SmartThemeBodyColor, #888888) 26%, transparent)
+    );
+    border-radius: 12px;
+    color: var(--SmartThemeBodyColor);
+    font-family: var(--mainFontFamily, inherit);
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.28);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+}
+
+.qr-modal-box#qr-assistant-modal-setting-help .qr-modal-header {
+    color: var(--SmartThemeBodyColor);
+    border-bottom: 1px solid color-mix(
+        in srgb,
+        var(--SmartThemeBorderColor, transparent) 50%,
+        color-mix(in srgb, var(--SmartThemeBodyColor, #888888) 18%, transparent)
+    );
+}
+
+.qr-modal-box#qr-assistant-modal-setting-help .qr-help-close-btn {
+    color: color-mix(in srgb, var(--SmartThemeBodyColor) 72%, transparent);
+    border-radius: 8px;
+    transition: color 0.16s ease, background-color 0.16s ease, opacity 0.16s ease;
+}
+
+.qr-modal-box#qr-assistant-modal-setting-help .qr-help-close-btn:hover {
+    color: var(--SmartThemeQuoteColor, var(--SmartThemeBodyColor));
+    background-color: color-mix(in srgb, var(--SmartThemeQuoteColor, var(--SmartThemeBodyColor)) 16%, transparent);
+    opacity: 1;
+}
+
+.qr-modal-box#qr-assistant-modal-setting-help .qr-sort-help-text {
+    color: color-mix(in srgb, var(--SmartThemeBodyColor) 92%, transparent);
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--SmartThemeBodyColor) 30%, transparent) transparent;
+}
+
+.qr-modal-box#qr-assistant-modal-setting-help .qr-sort-help-text::-webkit-scrollbar {
+    width: 6px;
+}
+
+.qr-modal-box#qr-assistant-modal-setting-help .qr-sort-help-text::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.qr-modal-box#qr-assistant-modal-setting-help .qr-sort-help-text::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background-color: color-mix(in srgb, var(--SmartThemeBodyColor) 28%, transparent);
+}
+
+.qr-modal-box#qr-assistant-modal-setting-help .qr-sort-help-text::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in srgb, var(--SmartThemeQuoteColor) 65%, var(--SmartThemeBodyColor));
+}
+
+.qr-modal-box#qr-assistant-modal-setting-help .menu_button.primary {
+    background-color: color-mix(
+        in srgb,
+        var(--SmartThemeQuoteColor, #666666) 22%,
+        var(--SmartThemeBlurTintColor, #ffffff)
+    );
+    background-color: color-mix(
+        in srgb,
+        var(--SmartThemeQuoteColor, #666666) 22%,
+        rgb(from var(--SmartThemeBlurTintColor, var(--black70a)) r g b / 0.94)
+    );
+    border: 1px solid color-mix(
+        in srgb,
+        var(--SmartThemeQuoteColor, #666666) 55%,
+        var(--SmartThemeBorderColor, transparent)
+    );
+    border-radius: 8px;
+    color: var(--SmartThemeBodyColor);
+    font-weight: 600;
+    padding: 6px 22px;
+    transition: background-color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.qr-modal-box#qr-assistant-modal-setting-help .menu_button.primary:hover {
+    background-color: color-mix(
+        in srgb,
+        var(--SmartThemeQuoteColor, #666666) 36%,
+        var(--SmartThemeBlurTintColor, #ffffff)
+    );
+    background-color: color-mix(
+        in srgb,
+        var(--SmartThemeQuoteColor, #666666) 36%,
+        rgb(from var(--SmartThemeBlurTintColor, var(--black70a)) r g b / 0.94)
+    );
+    border-color: var(--SmartThemeQuoteColor, var(--SmartThemeBodyColor));
+    color: var(--SmartThemeBodyColor);
+}
+
+.qr-modal-box#qr-assistant-modal-setting-help .menu_button.primary:focus-visible {
+    outline: none;
+    border-color: var(--SmartThemeQuoteColor, var(--SmartThemeBodyColor));
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--SmartThemeQuoteColor, var(--SmartThemeBodyColor)) 28%, transparent);
 }
 
 /* ===========================================================
@@ -2564,51 +2877,4 @@ body.theme-letter #qr-assistant .qr-ob-icon-btn {
 body.theme-letter #qr-preview-exit-container {
     background: rgba(252, 243, 233, 0.96) !important;
     border-top: 1px solid var(--qp-letter-card-border) !important;
-}
-
-/* --- 设置项帮助弹窗 --- */
-body.theme-letter .qr-modal-box#qr-assistant-modal-setting-help {
-    background: var(--qp-letter-paper-bg-solid) !important;
-    background-size: auto, auto, 14px 14px, auto !important;
-    border: 2px solid var(--qp-letter-border) !important;
-    border-radius: 18px !important;
-    color: var(--qp-letter-ink) !important;
-    box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.9),
-        0 6px 0 rgba(139, 96, 64, 0.13),
-        0 20px 44px rgba(85, 55, 35, 0.20) !important;
-}
-
-body.theme-letter .qr-modal-box#qr-assistant-modal-setting-help .qr-modal-header {
-    border-bottom: 2px solid var(--qp-letter-accent-rule) !important;
-    color: var(--qp-letter-accent-text) !important;
-    letter-spacing: 0.03em;
-}
-
-body.theme-letter .qr-modal-box#qr-assistant-modal-setting-help .qr-help-close-btn {
-    color: var(--qp-letter-ink) !important;
-    border-radius: 8px;
-}
-
-body.theme-letter .qr-modal-box#qr-assistant-modal-setting-help .qr-help-close-btn:hover {
-    color: var(--qp-letter-accent-text) !important;
-    background: var(--qp-letter-accent-faint);
-    opacity: 1;
-}
-
-body.theme-letter .qr-modal-box#qr-assistant-modal-setting-help .qr-sort-help-text {
-    color: #5a4c41 !important;
-}
-
-/* --- 主操作按钮：赛璐璐两段式渐变 + 底部硬阴影 --- */
-body.theme-letter .qr-modal-box#qr-assistant-modal-setting-help .menu_button.primary {
-    background: linear-gradient(180deg, #e88a76 0%, #e88a76 52%, #d96d58 52%, #d96d58 100%) !important;
-    border: none !important;
-    border-radius: 12px !important;
-    color: #fffaf4 !important;
-    box-shadow: 0 3px 0 rgba(139, 60, 44, 0.28) !important;
-}
-
-body.theme-letter .qr-modal-box#qr-assistant-modal-setting-help .menu_button.primary:hover {
-    background: linear-gradient(180deg, #e07b6c 0%, #e07b6c 52%, #cc6a5c 52%, #cc6a5c 100%) !important;
 }

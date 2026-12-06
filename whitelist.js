@@ -2,6 +2,7 @@
 import * as Constants from './constants.js';
 import { fetchQuickReplies, getThirdPartyRegistry } from './api.js';
 import { Logger, LogCategory } from './logger.js';
+import { syncTwinTailDomButton, restoreTwinTailDomButton } from './compat-twintail.js';
 
 // 检查某个 ID 是否在白名单中 (合并用户定义 + 内置)
 function checkIsWhitelisted(id, userWhitelist) {
@@ -19,9 +20,8 @@ function processElement(element, userWhitelist, qrApi) {
     let idToCheck = null;
     let detectionType = 'Unknown';
     
-    // [DEBUG] 打印正在处理的每一个相关 DOM 元素的基础信息
-    // 仅过滤掉完全无关的 div，保留看似是容器的元素
-    if (element.classList.contains('qr--buttons') || element.id.startsWith('script_container_')) {
+    // [DEBUG] 打印正在处理的每一个相关 DOM 元素的基础信息（仅调试模式执行，避免高频序列化 innerHTML）
+    if (Logger.isDebugEnabled() && (element.classList.contains('qr--buttons') || element.id.startsWith('script_container_'))) {
         Logger.debug(LogCategory.WHITELIST, `[ProcessElement] 正在检查 DOM 元素`, {
             tagName: element.tagName,
             id: element.id,
@@ -49,9 +49,9 @@ function processElement(element, userWhitelist, qrApi) {
         if (setData?.name) {
             idToCheck = `QRV2::${setData.name}`;
             detectionType = 'QRV2_Set';
-        } else {
+        } else if (Logger.isDebugEnabled()) {
             // [CRITICAL DEBUG] 如果是 qr--buttons 但无法从 sets 中获取，说明引用不匹配！
-            // 这里开始进行 iOS 引用失效排查
+            // 仅调试模式执行 outerHTML / isEqualNode 深度比对，避免常规路径阻塞主线程
             Logger.warn(LogCategory.WHITELIST, `[ProcessElement] 发现孤立的 qr--buttons，无法匹配到 API 数据!`, {
                 elementOuterHTML: element.outerHTML.substring(0, 100)
             });
@@ -112,13 +112,15 @@ function getAllQrSets(qrApi) {
             if (link?.set?.dom && link.set.name) {
                 allQrSetsCache.set(link.set.dom, { name: link.set.name, source });
                 totalFound++;
-                // [DEBUG] 记录缓存的 DOM 特征
-                Logger.debug(LogCategory.WHITELIST, `[MapCache] 存入集合: ${link.set.name}`, {
-                    source,
-                    domId: link.set.dom.id,
-                    domClass: link.set.dom.className,
-                    childCount: link.set.dom.children.length
-                });
+                if (Logger.isDebugEnabled()) {
+                    // [DEBUG] 记录缓存的 DOM 特征
+                    Logger.debug(LogCategory.WHITELIST, `[MapCache] 存入集合: ${link.set.name}`, {
+                        source,
+                        domId: link.set.dom.id,
+                        domClass: link.set.dom.className,
+                        childCount: link.set.dom.children.length
+                    });
+                }
             }
         });
     };
@@ -134,6 +136,7 @@ function getAllQrSets(qrApi) {
 export function applyWhitelistDOMChanges() {
     const qrBar = document.getElementById('qr--bar');
     if (!qrBar) {
+        restoreTwinTailDomButton();
         Logger.warn(LogCategory.WHITELIST, '未找到 #qr--bar 元素，停止 DOM 更新');
         return;
     }
@@ -143,10 +146,12 @@ export function applyWhitelistDOMChanges() {
     
     Logger.info(LogCategory.CORE, '=== 开始执行白名单 DOM 更新 ===');
     
-    // [DEBUG] 打印当前 qr--bar 的子元素概览，确认容器是否存在
-    Logger.debug(LogCategory.WHITELIST, `[QR-BAR Snapshot] 子元素数量: ${qrBar.children.length}`, {
-        children: Array.from(qrBar.children).map(c => `${c.tagName}#${c.id}.${c.className}`)
-    });
+    if (Logger.isDebugEnabled()) {
+        // [DEBUG] 打印当前 qr--bar 的子元素概览，确认容器是否存在
+        Logger.debug(LogCategory.WHITELIST, `[QR-BAR Snapshot] 子元素数量: ${qrBar.children.length}`, {
+            children: Array.from(qrBar.children).map(c => `${c.tagName}#${c.id}.${c.className}`)
+        });
+    }
 
     const userWhitelist = Array.isArray(settings.whitelist) ? settings.whitelist : [];
     const pluginEnabled = settings?.enabled !== false;
@@ -157,6 +162,7 @@ export function applyWhitelistDOMChanges() {
     elementsToReset.forEach(el => el.classList.remove('qrq-whitelisted-original', 'qrq-hidden-by-plugin', 'qrq-wrapper-visible', 'qrq-mixed-content'));
 
     if (!pluginEnabled) {
+        restoreTwinTailDomButton();
         document.body.classList.remove('qra-enabled');
         document.body.classList.add('qra-disabled');
         return;
@@ -265,6 +271,9 @@ export function applyWhitelistDOMChanges() {
     // 1. 首先运行基础显隐逻辑 (这会标记 qrq-hidden-by-plugin 或 qrq-whitelisted-original)
     const allContainers = qrBar.querySelectorAll('.qr--buttons, [id^="script_container_"]');
     processList(allContainers);
+
+    // 双马尾插件（JSR）直挂按钮旁路显隐与白名单去重（需在容器基础标记后、混合容器判定前执行）
+    syncTwinTailDomButton(userWhitelist);
 
     // 2. 二次检查：处理"混合状态"
     // 在非合并模式下，LWB 按钮会被注入到 .qr--buttons 内部。

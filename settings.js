@@ -1487,6 +1487,7 @@ function createHelpModalHtml() {
                 <div class="qr-toc-item sub" data-target="help-icons" data-i18n="qra_help_toc_icons">按钮图标</div>
                 <div class="qr-toc-item sub" data-target="help-theme" data-i18n="qra_help_toc_theme">UI 主题</div>
                 <div class="qr-toc-item sub" data-target="help-sort" data-i18n="qra_help_toc_sort">菜单按钮排序</div>
+                <div class="qr-toc-item sub" data-target="help-shortcut" data-i18n="qra_help_toc_shortcut">电脑快捷键</div>
                 <div class="qr-toc-item sub" data-target="help-others" data-i18n="qra_help_toc_others">其他功能</div>
                 <div class="qr-toc-item sub" data-target="help-compat" data-i18n="qra_help_toc_compat">兼容其他插件</div>
                 <div class="qr-toc-item sub" data-target="help-update" data-i18n="qra_help_toc_update">检测更新</div>
@@ -2706,7 +2707,7 @@ function createSettingHelpModalHtml(helpKey) {
         titleI18n = 'qra_card_sort_title';
         defaultTitle = '菜单按钮排序';
         contentI18n = 'qra_setting_help_sort';
-        defaultContent = '启用该功能后，QR助手的菜单中的按钮将会按照您设置的顺序位置进行排序。\n\n该功能默认禁用，禁用时右插件设计的逻辑对菜单中的按钮进行自适应排序。\n\n插件设计的排序逻辑是比较符合大多数人的习惯，一般也够用了，当然也欢迎大家按照自己的习惯进行自定义排序。\n\n该功能启用后，选项右侧的"设置"按钮将会变为"已开启自定义排序模式"。';
+        defaultContent = '启用该功能后，QR助手的菜单中的按钮将会按照您设置的顺序位置进行排序。\n\n该功能默认禁用，禁用时由插件设计的逻辑对菜单中的按钮进行自适应排序。\n\n插件设计的排序逻辑是比较符合大多数人的习惯，一般也够用了，当然也欢迎大家按照自己的习惯进行自定义排序。\n\n该功能启用后，选项右侧的"设置"按钮将会变为"已开启自定义排序模式"。';
     }
 
     return `

@@ -1,4 +1,5 @@
 // logger.js - 日志核心模块
+import { DEBUG_MODE } from './constants.js';
 
 export const LogLevel = {
     DEBUG: 0,
@@ -34,6 +35,13 @@ class LoggerSystem {
     }
 
     /**
+     * 当前是否开启开发者调试日志（用于守卫昂贵的 DOM 序列化/快照诊断）
+     */
+    isDebugEnabled() {
+        return DEBUG_MODE && this.currentLevel <= LogLevel.DEBUG;
+    }
+
+    /**
      * 添加日志
      * @param {number} level - 日志级别
      * @param {string} category - 日志分类
@@ -41,8 +49,8 @@ class LoggerSystem {
      * @param {any} [data] - 附加数据
      */
     _add(level, category, message, data = null) {
-        // 修改：不再在入口处拦截低等级日志，确保内存中记录所有历史
-        // if (level < this.currentLevel) return;
+        // 非开发者模式下直接按等级短路低级别日志，避免高频操作中无谓分配与队列维护
+        if (!DEBUG_MODE && level < this.currentLevel) return;
 
         // 特殊处理 Error 对象，因为 JSON.stringify(new Error()) 会返回 {}
         // 我们需要将其属性显式提取出来，以便后续 JSON 导出和 UI 渲染

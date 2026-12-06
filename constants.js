@@ -23,6 +23,7 @@ export const ID_MENU = 'qr-assistant';
 export const ID_BACKDROP = 'quick-reply-backdrop';
 
 // 设置面板相关 ID
+export const ID_SETTINGS_HOST = `${EXTENSION_NAME}-container`;
 export const ID_SETTINGS_CONTAINER = `${EXTENSION_NAME}-settings`;
 export const ID_SETTINGS_ENABLED_DROPDOWN = `${EXTENSION_NAME}-enabled`;
 export const ID_ICON_TYPE_DROPDOWN = `${EXTENSION_NAME}-icon-type`;

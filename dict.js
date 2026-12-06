@@ -170,6 +170,7 @@ export const dictionaries = {
         'qra_help_toc_icons': 'Button Icons',
         'qra_help_toc_theme': 'UI Theme',
         'qra_help_toc_sort': 'Button Sorting',
+        'qra_help_toc_shortcut': 'Desktop Shortcuts',
         'qra_help_toc_others': 'Other Features',
         'qra_help_toc_compat': 'extension Compatibility',
         'qra_help_toc_update': 'Update Check',
@@ -394,6 +395,7 @@ export const dictionaries = {
         'qra_help_toc_icons': '按鈕圖示',
         'qra_help_toc_theme': 'UI 主題',
         'qra_help_toc_sort': '選單按鈕排序',
+        'qra_help_toc_shortcut': '電腦快捷鍵',
         'qra_help_toc_others': '其他功能',
         'qra_help_toc_compat': '相容其他擴充',
         'qra_help_toc_update': '檢測更新',
@@ -509,6 +511,12 @@ export const helpDocs = {
         <li>When custom sorting is enabled, you can drag buttons to customize their order in the menu.</li>
     </ul>
 
+    <h3 id="help-shortcut">Desktop Shortcuts</h3>
+    <ul>
+        <li>While on the chat page with no active text input cursor, quickly double-tap <code>Ctrl</code> to show or hide the QR Assistant menu panel (you can also press <code>Esc</code> to close it).</li>
+        <li>To prevent accidental triggers, the shortcut is ignored while typing in an input box, when a settings drawer or modal dialog is open, or during combo operations such as <code>Ctrl+C</code> / <code>Ctrl+V</code> and <code>Ctrl</code>+scroll zoom.</li>
+    </ul>
+
     <h3 id="help-others">Other Features</h3>
     <h4>Enable/Disable QR Assistant</h4>
     <ul><li>Use the <code>Enable/Disable extension</code> dropdown.</li></ul>
@@ -609,6 +617,12 @@ window.qrAssistantExtensionApi.push({
         <li>開啟自訂排序後，可以透過拖曳按鈕來自訂選單中的按鈕順序。</li>
     </ul>
 
+    <h3 id="help-shortcut">電腦快捷鍵</h3>
+    <ul>
+        <li>處於聊天頁面且輸入框無游標時，快速雙擊 <code>Ctrl</code> 鍵即可自動顯示或隱藏 QR助手選單面板（選單展開時同樣支援按 <code>Esc</code> 鍵關閉）。</li>
+        <li>為防止誤觸，當輸入框處於編輯狀態、有設定抽屜或彈窗遮擋，或按下 <code>Ctrl+C</code> / <code>Ctrl+V</code> 等組合鍵及 <code>Ctrl</code>+滾輪縮放時，不會觸發該快捷鍵。</li>
+    </ul>
+
     <h3 id="help-others">其他功能</h3>
     <h4>一鍵停用/啟用QR助手</h4>
     <ul><li>選擇<code>啟用/停用擴充</code>即可</li></ul>
@@ -707,6 +721,12 @@ window.qrAssistantExtensionApi.push({
         <li>插件支持自定义菜单按钮的排序。在主设置页面点击<code>菜单按钮排序</code>卡片中的<code>设置</code>按钮，即可打开排序管理弹窗。</li>
         <li>关闭自定义排序时，菜单按钮将自动排列（默认模式）。</li>
         <li>开启自定义排序后，可以通过拖拽按钮来自定义菜单中的按钮顺序。</li>
+    </ul>
+
+    <h3 id="help-shortcut">电脑快捷键</h3>
+    <ul>
+        <li>处于聊天页面且输入框无光标时，快速双击 <code>Ctrl</code> 键即可自动显示或隐藏 QR助手菜单面板（菜单展开时同样支持按 <code>Esc</code> 键关闭）。</li>
+        <li>为防止误触，当输入框处于编辑状态、有设置抽屉或弹窗遮挡，或按下 <code>Ctrl+C</code> / <code>Ctrl+V</code> 等组合键及 <code>Ctrl</code>+滚轮缩放时，不会触发该快捷键。</li>
     </ul>
 
     <h3 id="help-others">其他功能</h3>

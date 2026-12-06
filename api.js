@@ -1,6 +1,7 @@
 // api.js
 import * as Constants from './constants.js';
 import { Logger, LogCategory } from './logger.js';
+import { resolveTwinTailMenuLabel } from './compat-twintail.js';
 
 // 新版 JSR key
 const JSR_DATA_KEY = "tavern_helper";
@@ -46,12 +47,14 @@ export function fetchQuickReplies() {
                 const isVisible = setLink?.isVisible;
                 const qrCount = setLink?.set?.qrList?.length || 0;
 
-                Logger.debug(LogCategory.API, `[QRV2] 检查集合 #${idx} (${setName})`, {
-                    isVisible,
-                    qrCount,
-                    domExists: !!setLink?.set?.dom, // 关键：检查 DOM 引用是否存在
-                    domHTML: setLink?.set?.dom ? setLink.set.dom.outerHTML.substring(0, 50) + '...' : 'null'
-                });
+                if (Logger.isDebugEnabled()) {
+                    Logger.debug(LogCategory.API, `[QRV2] 检查集合 #${idx} (${setName})`, {
+                        isVisible,
+                        qrCount,
+                        domExists: !!setLink?.set?.dom, // 关键：检查 DOM 引用是否存在
+                        domHTML: setLink?.set?.dom ? setLink.set.dom.outerHTML.substring(0, 50) + '...' : 'null'
+                    });
+                }
 
                 if (setLink?.isVisible && setLink.set?.qrList) {
                     setLink.set.qrList.forEach(qr => {
@@ -150,12 +153,13 @@ export function fetchQuickReplies() {
                 if (!Array.isArray(enabledButtonsMap[script_id])) continue;
 
                 enabledButtonsMap[script_id].forEach(btn => {
-                    const label = btn.button_name?.trim(); // 安全访问 trim
+                    const scriptName = scriptNameMap.get(script_id) || 'JS Script';
+                    const label = resolveTwinTailMenuLabel(scriptName, btn.button_name?.trim());
                     if (label && !processedLabels.has(label)) {
                         const isGlobal = globalScriptIds.has(script_id);
 
                         finalScriptReplies.push({
-                            setName: scriptNameMap.get(script_id) || 'JS Script',
+                            setName: scriptName,
                             label: label,
                             isStandard: false,
                             source: 'JSSlashRunner',
