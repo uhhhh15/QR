@@ -128,10 +128,14 @@ body.qra-enabled #qr--bar .qrq-mixed-content > :not(.qrq-whitelisted-original) {
 
 /* 当前角色卡头像样式 (参考 QuickPersona) */
 #quick-reply-rocket-button .qr-character-avatar {
+    box-sizing: border-box;
     border-radius: 50%;
     border: 1px solid transparent;
-    width: 100%;
-    height: 100%;
+    width: var(--qr-avatar-size, 100%);
+    height: var(--qr-avatar-size, 100%);
+    aspect-ratio: 1 / 1;
+    flex-shrink: 0;
+    display: block;
     object-fit: cover;
     object-position: center center;
     transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);

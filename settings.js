@@ -54,10 +54,70 @@ export function updateTabGliderState() {
     }
 }
 
+let characterAvatarResizeObserver = null;
+
+function disconnectCharacterAvatarObserver() {
+    if (characterAvatarResizeObserver) {
+        characterAvatarResizeObserver.disconnect();
+        characterAvatarResizeObserver = null;
+    }
+}
+
+// 方案 A：保持外层按钮尺寸由主题控制，当容器非正方形（如 36×44px）时，
+// 按内容区短边动态设置 --qr-avatar-size，确保角色卡头像始终居中呈正圆。
+function applyCharacterAvatarSize(button, avatarImg, contentWidth, contentHeight) {
+    if (!button || !avatarImg || !avatarImg.isConnected) return;
+
+    let width = contentWidth;
+    let height = contentHeight;
+    if (!(width > 0 && height > 0)) {
+        const computed = window.getComputedStyle(button);
+        const padX = (parseFloat(computed.paddingLeft) || 0) + (parseFloat(computed.paddingRight) || 0);
+        const padY = (parseFloat(computed.paddingTop) || 0) + (parseFloat(computed.paddingBottom) || 0);
+        width = button.clientWidth - padX;
+        height = button.clientHeight - padY;
+    }
+
+    if (!(width > 0 && height > 0)) return;
+
+    if (Math.abs(width - height) <= 1) {
+        avatarImg.style.removeProperty('--qr-avatar-size');
+    } else {
+        const squareSize = Math.floor(Math.min(width, height));
+        if (squareSize > 0) {
+            avatarImg.style.setProperty('--qr-avatar-size', `${squareSize}px`);
+        }
+    }
+}
+
+function observeCharacterAvatarContainer(button, avatarImg) {
+    disconnectCharacterAvatarObserver();
+    applyCharacterAvatarSize(button, avatarImg);
+
+    if (typeof ResizeObserver !== 'function') return;
+
+    characterAvatarResizeObserver = new ResizeObserver((entries) => {
+        if (!avatarImg.isConnected || avatarImg.parentElement !== button) {
+            disconnectCharacterAvatarObserver();
+            return;
+        }
+        const entry = entries[0];
+        const boxSize = Array.isArray(entry?.contentBoxSize)
+            ? entry.contentBoxSize[0]
+            : entry?.contentBoxSize;
+        const width = boxSize?.inlineSize ?? entry?.contentRect?.width;
+        const height = boxSize?.blockSize ?? entry?.contentRect?.height;
+        applyCharacterAvatarSize(button, avatarImg, width, height);
+    });
+    characterAvatarResizeObserver.observe(button);
+}
+
 // settings.js -> updateIconDisplay
 export function updateIconDisplay() {
     const button = sharedState.domElements.rocketButton;
     if (!button) return;
+
+    disconnectCharacterAvatarObserver();
 
     const settings = window.SillyTavern.getContext().extensionSettings[Constants.EXTENSION_NAME];
     const iconType = settings.iconType || Constants.ICON_TYPES.STAR;
@@ -115,7 +175,10 @@ export function updateIconDisplay() {
             img.src = avatarImg.src;
             img.alt = "character";
             img.className = 'qr-character-avatar';
-            img.onerror = () => { button.innerHTML = '<i class="fa-solid fa-user"></i>'; };
+            img.onerror = () => {
+                disconnectCharacterAvatarObserver();
+                button.innerHTML = '<i class="fa-solid fa-user"></i>';
+            };
             button.appendChild(img);
             myIconElement = img;
         } else {
@@ -162,9 +225,12 @@ export function updateIconDisplay() {
         const sourceComputed = window.getComputedStyle(sourceElement);
 
         if (myIconElement) {
-            myIconElement.style.paddingTop = sourceComputed.paddingTop;
-            myIconElement.style.paddingBottom = sourceComputed.paddingBottom;
-            myIconElement.style.marginTop = sourceComputed.marginTop;
+            const isCharacterAvatar = myIconElement.classList.contains('qr-character-avatar');
+            if (!isCharacterAvatar) {
+                myIconElement.style.paddingTop = sourceComputed.paddingTop;
+                myIconElement.style.paddingBottom = sourceComputed.paddingBottom;
+                myIconElement.style.marginTop = sourceComputed.marginTop;
+            }
 
             // 仅在"与发送按钮保持一致"模式下才同步图标字号；自定义大小模式下不覆盖
             if (sizeMode === 'match' && sourceComputed.fontSize !== sendBtnComputed.fontSize) {
@@ -172,6 +238,10 @@ export function updateIconDisplay() {
                  button.style.fontSize = 'inherit';
             }
         }
+    }
+
+    if (myIconElement?.classList?.contains('qr-character-avatar')) {
+        observeCharacterAvatarContainer(button, myIconElement);
     }
 }
 
