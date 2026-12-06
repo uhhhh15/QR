@@ -140,7 +140,6 @@ export const ID_BTN_CHECK_UPDATE = `${EXTENSION_NAME}-btn-check-update`;
 export const ID_NEW_VERSION_BADGE = `${EXTENSION_NAME}-new-version-badge`;
 export const ID_VERSION_DISPLAY = `${EXTENSION_NAME}-version-display`;
 export const ID_MODAL_UPDATE = `${EXTENSION_NAME}-modal-update`;
-export const ID_CHANGELOG_CONTENT = `${EXTENSION_NAME}-changelog-content`;
 export const ID_BTN_CONFIRM_UPDATE = `${EXTENSION_NAME}-btn-confirm-update`;
 
 // 帮助弹窗 ID

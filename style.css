@@ -1782,18 +1782,38 @@ body .qr-custom-select-option.is-disabled {
     color: white !important;
 }
 
-/* 更新日志内容区 */
-.qr-changelog-viewer {
-    background: rgba(0,0,0,0.2);
-    padding: 15px;
-    border-radius: 6px;
-    max-height: 300px;
-    overflow-y: auto;
-    font-family: monospace;
-    font-size: 0.9em;
-    white-space: pre-wrap;
-    color: var(--SmartThemeBodyColor);
-    border: 1px solid rgba(255,255,255,0.1);
+/* 更新弹窗版本信息区 */
+.qr-update-version-box {
+    background: #f7f8fa;
+    padding: 12px 16px;
+    border-radius: 8px;
+    border: 1px solid #e5e7eb;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 0.95em;
+    color: #333333;
+}
+
+.qr-update-version-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.qr-update-version-label {
+    color: #555555;
+}
+
+.qr-update-version-value {
+    font-family: Consolas, Monaco, 'Andale Mono', monospace;
+    font-weight: 600;
+    color: #1f2937;
+}
+
+.qr-update-version-value.is-latest {
+    color: #d32f2f;
 }
 
 /* 系统日志查看区 */

@@ -3,12 +3,10 @@ import * as Constants from './constants.js';
 import { Logger, LogCategory } from './logger.js';
 // 引入酒馆核心工具函数，用于生成合法的请求头（包含 CSRF Token）
 import { getRequestHeaders } from '../../../../script.js';
-import { translate } from '../../../i18n.js';
 
 // 远程仓库配置
 const REPO_ROOT = "https://raw.githubusercontent.com/uhhhh15/QR/main";
 const MANIFEST_URL = `${REPO_ROOT}/manifest.json`;
-const CHANGELOG_URL = `${REPO_ROOT}/CHANGELOG.md`;
 
 const KEY_LAST_CHECK = `${Constants.EXTENSION_NAME}_last_update_check`;
 const KEY_UPDATE_INFO = `${Constants.EXTENSION_NAME}_update_info`;
@@ -158,15 +156,6 @@ export async function checkForUpdates(force = false) {
     }
 
     return result;
-}
-
-export async function getChangelog() {
-    try {
-        const response = await fetch(CHANGELOG_URL + `?t=${Date.now()}`);
-        return await response.text();
-    } catch (e) {
-        return translate("无法获取更新日志。", 'qra_changelog_unavailable');
-    }
 }
 
 export async function performUpdate() {

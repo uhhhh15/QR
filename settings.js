@@ -4,7 +4,7 @@ import { sharedState } from './state.js';
 import { fetchQuickReplies } from './api.js';
 import { applyWhitelistDOMChanges } from './whitelist.js';
 import { attachScrollListener, showTooltip, hideTooltip } from './ui.js';
-import { checkForUpdates, getChangelog, performUpdate } from './update.js';
+import { checkForUpdates, performUpdate } from './update.js';
 import { Logger, LogLevel, LogCategory } from './logger.js';
 import { translate, getCurrentLocale } from '../../../i18n.js';
 import { helpDocs, announcementDocs } from './dict.js';
@@ -1206,7 +1206,7 @@ export function setupEventListeners() {
             // 防止冒泡导致折叠面板
             e.stopPropagation();
             const btn = document.getElementById(Constants.ID_BTN_CHECK_UPDATE);
-            // 如果已经是红色状态(有更新)，点击则弹出日志
+            // 如果已经是红色状态(有更新)，点击则弹出更新确认弹窗
             if (btn.classList.contains('has-update')) {
                 showUpdateModal();
             } else {
@@ -1718,12 +1718,34 @@ function openHelpModal() {
     }
 }
 
-// --- 更新日志弹窗 ---
-function createChangelogModalHtml(changelogText) {
+// --- 更新确认弹窗 ---
+let latestUpdateInfo = null;
+
+function escapeUpdateHtml(text) {
+    return String(text ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function createUpdateModalHtml(localVersion, latestVersion) {
+    const safeLocal = escapeUpdateHtml(localVersion || 'Unknown');
+    const safeLatest = escapeUpdateHtml(latestVersion || 'Unknown');
     return `
     <div class="qr-modal-box" id="${Constants.ID_MODAL_UPDATE}">
-        <div class="qr-modal-header" data-i18n="qra_modal_update_title">插件更新日志</div>
-        <div class="qr-changelog-viewer" id="${Constants.ID_CHANGELOG_CONTENT}">${changelogText}</div>
+        <div class="qr-modal-header" data-i18n="qra_modal_update_title">插件更新</div>
+        <div class="qr-update-version-box">
+            <div class="qr-update-version-row">
+                <span class="qr-update-version-label" data-i18n="qra_update_current_version">当前版本</span>
+                <span class="qr-update-version-value">${safeLocal}</span>
+            </div>
+            <div class="qr-update-version-row">
+                <span class="qr-update-version-label" data-i18n="qra_update_latest_version">最新版本</span>
+                <span class="qr-update-version-value is-latest">${safeLatest}</span>
+            </div>
+        </div>
         <div class="qr-update-tip" data-i18n="qra_update_tip">如果更新失败，可以在酒馆扩展页面的【管理扩展程序】列表中手动更新QR助手。如果依然更新失败，则可以尝试删除重装来使用最新版本插件。</div>
         <div class="qr-modal-footer">
             <button id="${Constants.ID_BTN_CONFIRM_UPDATE}" class="menu_button primary" data-i18n="qra_btn_update_now">立即更新</button>
@@ -1732,26 +1754,27 @@ function createChangelogModalHtml(changelogText) {
     </div>`;
 }
 
-async function showUpdateModal() {
+function showUpdateModal() {
     const overlay = document.getElementById(Constants.ID_MODAL_OVERLAY);
-    // 先显示 Loading
-    overlay.innerHTML = `<div class="qr-modal-box" style="text-align:center; padding:30px;">${translate("Loading changelog...", 'qra_loading_changelog')}</div>`;
+    if (!overlay) return;
+
+    const verDisplay = document.getElementById(Constants.ID_VERSION_DISPLAY);
+    const localVersion = latestUpdateInfo?.localVersion || verDisplay?.textContent || 'Unknown';
+    const latestVersion = latestUpdateInfo?.latestVersion || 'Unknown';
+
+    overlay.innerHTML = createUpdateModalHtml(localVersion, latestVersion);
     overlay.classList.add('visible');
 
-    const changelog = await getChangelog();
-
-    // 简单的 Markdown 渲染 (只处理换行和简单的标题，或者直接依赖 ST 的 markdown 渲染器如果可用)
-    // 这里简单转义 HTML 即可，保持纯文本显示最稳妥，或者简单替换换行
-    const safeLog = changelog.replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-    overlay.innerHTML = createChangelogModalHtml(safeLog);
+    import('../../../i18n.js').then(({ applyLocale }) => {
+        if (typeof applyLocale === 'function') applyLocale();
+    });
 
     const btnUpdate = document.getElementById(Constants.ID_BTN_CONFIRM_UPDATE);
     if (btnUpdate) {
         btnUpdate.onclick = async () => {
             if (confirm(translate('更新操作将刷新页面，请确保已保存对话。\n确定更新吗？', 'qra_confirm_update'))) {
                 btnUpdate.disabled = true;
-                btnUpdate.textContent = translate("更新中...", 'qra_checking');
+                btnUpdate.textContent = translate("更新中...", 'qra_updating');
                 try {
                     const res = await performUpdate();
                     if (res.ok) {
@@ -1760,10 +1783,12 @@ async function showUpdateModal() {
                     } else {
                         alert(translate('更新失败，请查看控制台日志。', 'qra_alert_update_failed'));
                         btnUpdate.disabled = false;
+                        btnUpdate.textContent = translate("立即更新", 'qra_btn_update_now');
                     }
                 } catch (e) {
                     alert(translate('更新请求发生错误: ', 'qra_alert_update_error') + e);
                     btnUpdate.disabled = false;
+                    btnUpdate.textContent = translate("立即更新", 'qra_btn_update_now');
                 }
             }
         };
@@ -1779,6 +1804,7 @@ export async function refreshUpdateUI(force = false) {
     if (force && verDisplay) verDisplay.textContent = translate("检测中...", 'qra_checking');
 
     const result = await checkForUpdates(force);
+    latestUpdateInfo = result || null;
 
     // 只要有结果返回，就优先更新版本号显示
     if (result && verDisplay) {
@@ -2767,7 +2793,7 @@ function createSettingHelpModalHtml(helpKey) {
         titleI18n = 'qra_card_backdrop_title';
         defaultTitle = '背景模糊效果';
         contentI18n = 'qra_setting_help_backdrop';
-        defaultContent = '启用该功能后，当每次点击聊天输入框右边发送按钮左边的QR助手按钮打开菜单面板时，背景都会进行模糊处理。\n\n打个比方，这就跟手机切后台一样，切后台时桌面是模糊的。该功能实现的就是这种效果，打开菜单面板时把背景模糊化处理。\n\n因此，该功能有利于减少视觉疲劳（推荐开启）。';
+        defaultContent = '启用该功能后，当每次点击聊天输入框右边发送按钮左边的QR助手按钮打开菜单面板时，背景都会进行模糊处理。\n\n打个比方，这就跟手机切后台一样，切后台时桌面是模糊的。该功能实现的就是这种效果，打开菜单面板时把背景模糊化处理。\n\n因此，该功能有利于减少视觉疲劳（但背景模糊效果有延迟）。';
     } else if (helpKey === 'combined') {
         titleI18n = 'qra_card_combined_title';
         defaultTitle = '合并快速回复';

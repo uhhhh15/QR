@@ -131,11 +131,12 @@ export const dictionaries = {
         'qra_label_current_version': 'Version',
 
         // 更新弹窗
-        'qra_modal_update_title': 'extension Update Log',
+        'qra_modal_update_title': 'Extension Update',
+        'qra_update_current_version': 'Current Version',
+        'qra_update_latest_version': 'Latest Version',
         'qra_update_tip': 'If the update fails, you can manually update QR Assistant from the Extensions management page. If it still fails, try deleting and reinstalling the extension.',
         'qra_btn_update_now': 'Update Now',
-        'qra_loading_changelog': 'Loading changelog...',
-        'qra_changelog_unavailable': 'Unable to fetch changelog.',
+        'qra_updating': 'Updating...',
 
         // === 来源/作用域 ===
         'qra_source_unknown': 'Unknown Source',
@@ -158,7 +159,7 @@ export const dictionaries = {
         // === 设置项帮助说明 ===
         'qra_help_tooltip': 'View details',
         'qra_setting_help_autoshrink': 'When enabled, the extension will collapse the button area above the chat input box.\n\nMoving the mouse over or clicking the input box area will automatically expand and display all buttons.\n\nThis feature works well with the whitelist, as only whitelisted buttons (or Input Helper buttons) will remain visible above the chat input. If you are not familiar with or do not use the whitelist or Input Helper, you can leave this disabled.',
-        'qra_setting_help_backdrop': 'When enabled, opening the QR Assistant menu (via the button to the left of the send button) will apply a blur effect to the background.\n\nFor example, it\'s like switching apps on a smartphone, where the background becomes blurred. This feature creates a similar frosted glass effect.\n\nAs a result, it helps reduce visual fatigue (recommended).',
+        'qra_setting_help_backdrop': 'When enabled, opening the QR Assistant menu (via the button to the left of the send button) will apply a blur effect to the background.\n\nFor example, it\'s like switching apps on a smartphone, where the background becomes blurred. This feature creates a similar frosted glass effect.\n\nAs a result, it helps reduce visual fatigue (but the background blur effect has a slight delay).',
         'qra_setting_help_combined': 'When enabled, the buttons above the chat input box will stick together in a single row, rather than displaying on separate lines for each script/QR set.\n\nThis feature is intended to be used alongside the whitelist, as only whitelisted buttons will remain visible above the chat input area.\n\nThis setting is exactly the same as the native "Merge Quick Replies" toggle in SillyTavern. You can toggle it from either Quick Reply or QR Assistant, as they sync bidirectionally.\n\nWe duplicated this toggle in QR Assistant simply to make it more convenient to enable or disable.',
 
         // === 帮助弹窗 ===
@@ -356,11 +357,12 @@ export const dictionaries = {
         'qra_label_current_version': '版本',
 
         // 更新彈窗
-        'qra_modal_update_title': '擴充更新日誌',
+        'qra_modal_update_title': '擴充更新',
+        'qra_update_current_version': '目前版本',
+        'qra_update_latest_version': '最新版本',
         'qra_update_tip': '如果更新失敗，可以在酒館擴充頁面的【管理擴充程式】列表中手動更新QR助手。如果依然更新失敗，則可以嘗試刪除重裝來使用最新版本擴充。',
         'qra_btn_update_now': '立即更新',
-        'qra_loading_changelog': '正在載入更新日誌...',
-        'qra_changelog_unavailable': '無法獲取更新日誌。',
+        'qra_updating': '更新中...',
 
         // === 來源/作用域 ===
         'qra_source_unknown': '未知來源',
@@ -383,7 +385,7 @@ export const dictionaries = {
         // === 設定項幫助說明 ===
         'qra_help_tooltip': '檢視詳細說明',
         'qra_setting_help_autoshrink': '啟用該功能後，外掛將會將聊天輸入框上方的按鈕區域都摺疊起來。\n\n而當點選滑鼠移動到或者手動點選輸入框區域時，則又會自動展開顯示所有按鈕。\n\n該功能可以與白名單按鈕搭配使用，因為只有白名單按鈕（或輸入助手按鈕）才會在聊天輸入框上方顯示。如果大家使用QR助手時，不瞭解或者沒有使用白名單功能以及輸入助手則可以不用開啟。',
-        'qra_setting_help_backdrop': '啟用該功能後，當每次點選聊天輸入框右邊傳送按鈕左邊的QR助手按鈕打開菜單面板時，背景都會進行模糊處理。\n\n打個比方，這就跟手機切後臺一樣，切後臺時桌面是模糊的。該功能實現的就是這種效果，打開菜單面板時把背景模糊化處理。\n\n因此，該功能有利於減少視覺疲勞（推薦開啟）。',
+        'qra_setting_help_backdrop': '啟用該功能後，當每次點選聊天輸入框右邊傳送按鈕左邊的QR助手按鈕打開菜單面板時，背景都會進行模糊處理。\n\n打個比方，這就跟手機切後臺一樣，切後臺時桌面是模糊的。該功能實現的就是這種效果，打開菜單面板時把背景模糊化處理。\n\n因此，該功能有利於減少視覺疲勞（但背景模糊效果有延遲）。',
         'qra_setting_help_combined': '啟用該功能後，將會使聊天輸入框上方的按鈕都緊貼在一塊，而不是每個腳本/QR的內的按鈕都單獨為一行。\n\n該功能也是搭配白名單功能使用的，因為只有移入白名單的按鈕才會保留顯示在聊天輸入框區域上方。\n\n這個功能實際上就是酒館原生的快速回覆中的「合併快速回覆」，是一個開關，作用完全一樣（大家在快速回覆或者QR助手中開啟/禁用該開關都是可以的，這兩個地方是雙向同步更新的）。\n\n在QR助手也重複做這個開關主要是方便大家進行啟用/禁用。',
 
         // === 幫助彈窗 ===
@@ -556,7 +558,7 @@ window.qrAssistantExtensionApi.push({
 
     <h3 id="help-update">Update Check</h3>
     <ul>
-        <li>In addition to SillyTavern's built-in update check on the Extensions management page, the extension also checks for new versions automatically every 24 hours. When a new version is available, a <code>NEW</code> badge will appear, and the <code>Check for Updates</code> button will turn red with the text <code>New Version Found</code>. Click it to view the changelog and quickly update the extension.</li>
+        <li>In addition to SillyTavern's built-in update check on the Extensions management page, the extension also checks for new versions automatically every 24 hours. When a new version is available, a <code>NEW</code> badge will appear, and the <code>Check for Updates</code> button will turn red with the text <code>New Version Found</code>. Click it to view version details and quickly update the extension.</li>
         <li>If the update fails, you can manually update QR Assistant from the Extensions management page. If it still fails, try deleting and reinstalling the extension to use the latest version.</li>
     </ul>
     <div style="height: 100px;"></div>
@@ -662,7 +664,7 @@ window.qrAssistantExtensionApi.push({
 
     <h3 id="help-update">檢測更新</h3>
     <ul>
-        <li>除了酒館內建的在<code>管理擴充程式</code>頁面提供的檢測更新外，擴充也提供自動檢測版本更新。每超過24小時會檢測一次版本。如果存在最新版本，則會顯示<code>NEW</code>符號，並且<code>檢測版本</code>會變為紅色的<code>發現新版本</code>標題。點選<code>發現新版本</code>可檢視更新日誌，並快速進行更新擴充。</li>
+        <li>除了酒館內建的在<code>管理擴充程式</code>頁面提供的檢測更新外，擴充也提供自動檢測版本更新。每超過24小時會檢測一次版本。如果存在最新版本，則會顯示<code>NEW</code>符號，並且<code>檢測版本</code>會變為紅色的<code>發現新版本</code>標題。點選<code>發現新版本</code>可檢視版本資訊，並快速進行更新擴充。</li>
         <li>如果更新失敗，可以在酒館擴充頁面的<code>管理擴充程式</code>列表中手動更新QR助手。如果依然更新失敗，則可以嘗試刪除重裝來使用最新版本擴充。</li>
     </ul>
     <div style="height: 100px;"></div>
@@ -768,7 +770,7 @@ window.qrAssistantExtensionApi.push({
 
     <h3 id="help-update">检测更新</h3>
     <ul>
-        <li>除了酒馆内置的在<code>管理扩展程序</code>页面提供的检测更新外，插件也提供自动检测版本更新。每超过24小时会检测一次版本。如果存在最新版本，则会显示<code>NEW</code>符号，并且<code>检测版本</code>会变为红色的<code>发现新版本</code>标题。点击<code>发现新版本</code>可查看更新日志，并快速进行更新插件。</li>
+        <li>除了酒馆内置的在<code>管理扩展程序</code>页面提供的检测更新外，插件也提供自动检测版本更新。每超过24小时会检测一次版本。如果存在最新版本，则会显示<code>NEW</code>符号，并且<code>检测版本</code>会变为红色的<code>发现新版本</code>标题。点击<code>发现新版本</code>可查看版本信息，并快速进行更新插件。</li>
         <li>如果更新失败，可以在酒馆扩展页面的<code>管理扩展程序</code>列表中手动更新QR助手。如果依然更新失败，则可以尝试删除重装来使用最新版本插件。</li>
     </ul>
     <div style="height: 100px;"></div>
