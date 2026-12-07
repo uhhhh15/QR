@@ -61,7 +61,6 @@ export function fetchQuickReplies() {
                                 finalStandardReplies.push({
                                     setName: setLink.set.name,
                                     label,
-                                    message: qr.message,
                                     isStandard: true,
                                     source: 'QuickReplyV2',
                                     scope: scope 
