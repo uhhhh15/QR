@@ -7,6 +7,13 @@ export const EXTENSION_NAME = "qr-assistant";
 // 默认 false，普通用户不需要看到调试信息
 export const DEBUG_MODE = false;
 
+// 公告 ID：空字符串 = 关闭公告（永不弹窗）。
+// 需要发布新公告时：填入新的唯一 ID（如 '20270301'），并替换 dict.js 中的 announcementDocs 内容。
+export const ANNOUNCEMENT_ID = '';
+
+// 首次设置栏内容版本：每次改动 onboarding header 选项内容时 +1，老用户更新后会重新看到一次。
+export const ONBOARDING_HEADER_VERSION = 1;
+
 // --- 开发者可配置的内置白名单 ---
 export const BUILTIN_WHITELIST = [
     'input_helper_toolbar',
@@ -46,7 +53,6 @@ export const ID_PANEL_BG_EDIT_BTN = `${EXTENSION_NAME}-panel-bg-edit-btn`;
 export const ID_PANEL_BG_CUSTOM_URL = `${EXTENSION_NAME}-panel-bg-custom-url`;
 export const ID_PANEL_BG_CUSTOM_CLEAR = `${EXTENSION_NAME}-panel-bg-custom-clear`;
 export const ID_PANEL_BG_QUICK_PICKS = `${EXTENSION_NAME}-panel-bg-quick-picks`;
-export const ID_PANEL_BG_CHAR_HINT = `${EXTENSION_NAME}-panel-bg-char-hint`;
 export const ID_THEME_PREVIEW_STAGE = `${EXTENSION_NAME}-theme-preview-stage`;
 export const ID_THEME_PREVIEW_MENU = `${EXTENSION_NAME}-theme-preview-menu`;
 
@@ -61,6 +67,7 @@ export const ID_THEME_PREVIEW_MENU = `${EXTENSION_NAME}-theme-preview-menu`;
     export const ID_PANEL_BUILTIN = `${EXTENSION_NAME}-panel-builtin`;
     export const ID_PANEL_CUSTOM = `${EXTENSION_NAME}-panel-custom`;
     export const ID_PANEL_CHARACTER = `${EXTENSION_NAME}-panel-character`;
+    export const ID_PANEL_USER = `${EXTENSION_NAME}-panel-user`;
 
     // 内置图标控件
     export const ID_BUILTIN_DROPDOWN = `${EXTENSION_NAME}-builtin-select`;
@@ -121,7 +128,8 @@ export const ICON_TYPES = {
     HEADPHONES: 'headphones',
     FONTAWESOME: 'fontawesome',
     CUSTOM: 'custom',
-    CHARACTER_CARD: 'character'
+    CHARACTER_CARD: 'character',
+    USER_AVATAR: 'user'
 };
 
 export const ICON_CLASS_MAP = {
@@ -138,7 +146,8 @@ export const ICON_CLASS_MAP = {
     [ICON_TYPES.HEADPHONES]: 'fa-headphones',
     [ICON_TYPES.CUSTOM]: '',
     [ICON_TYPES.FONTAWESOME]: '',
-    [ICON_TYPES.CHARACTER_CARD]: ''
+    [ICON_TYPES.CHARACTER_CARD]: '',
+    [ICON_TYPES.USER_AVATAR]: ''
 };
 
 // --- 设置页面 Tab 相关 ID ---
@@ -200,6 +209,7 @@ export const ID_BTN_DISMISS_WHITELIST_HELP = `${EXTENSION_NAME}-btn-dismiss-whit
 export const PANEL_BG_MODES = {
     NONE: 'none',
     CHARACTER: 'character',
+    USER: 'user',
     CUSTOM: 'custom'
 };
 

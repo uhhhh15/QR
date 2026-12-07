@@ -42,7 +42,7 @@ body.qra-disabled .qrq-wrapper-visible { display: initial !important; }
 
 /* 生成/滑动期间，酒馆会隐藏发送按钮并显示 #mes_stop。
    让停止按钮按发送按钮的尺寸占位，避免输入栏按钮整体位移。 */
-body:is([data-generating="true"], [data-swiping="true"]) #mes_stop {
+body.qra-enabled:is([data-generating="true"], [data-swiping="true"]) #mes_stop {
     box-sizing: border-box;
     width: var(--bottomFormBlockSize);
     height: var(--bottomFormBlockSize);
@@ -147,7 +147,8 @@ body.qra-enabled #qr--bar .qrq-mixed-content > :not(.qrq-whitelisted-original) {
 }
 
 /* 预览区角色卡头像 - 正圆形 */
-.qr-icon-preview-box img.qr-character-preview-avatar {
+.qr-icon-preview-box img.qr-character-preview-avatar,
+.qr-icon-preview-box img.qr-user-preview-avatar {
     width: 80px;
     height: 80px;
     border-radius: 50%;
@@ -226,7 +227,7 @@ body.qra-enabled #qr--bar .qrq-mixed-content > :not(.qrq-whitelisted-original) {
 /* --- 主题覆盖 (Themes Overrides) --- */
 
 /* 1. Paper (和纸) */
-body.theme-paper {
+body.qra-theme-paper {
     --qp-bg: #f9f7f1;
     --qp-backdrop: none;
     --qp-border: #e6e0d0;
@@ -255,7 +256,7 @@ body.theme-paper {
 }
 
 /* 2. Aurora (梦幻极光) */
-body.theme-aurora {
+body.qra-theme-aurora {
     --qp-bg: linear-gradient(160deg, rgba(30,30,40,0.85) 0%, rgba(20,20,30,0.9) 100%);
     --qp-backdrop: blur(12px);
     --qp-border: rgba(255,255,255,0.1);
@@ -285,7 +286,7 @@ body.theme-aurora {
 }
 
 /* 3. Smoked Glass (烟熏磨砂) */
-body.theme-smoked {
+body.qra-theme-smoked {
     --qp-bg: rgba(30, 30, 30, 0.6);
     --qp-backdrop: blur(20px) saturate(150%);
     --qp-border: rgba(255, 255, 255, 0.1);
@@ -315,7 +316,7 @@ body.theme-smoked {
 }
 
 /* 4. Ceramic (白瓷) */
-body.theme-ceramic {
+body.qra-theme-ceramic {
     --qp-bg: #fdfdfd;
     --qp-backdrop: none;
     --qp-border: #fff;
@@ -344,7 +345,7 @@ body.theme-ceramic {
 }
 
 /* 5. Lavender (薰衣草) */
-body.theme-lavender {
+body.qra-theme-lavender {
     --qp-bg: #f8f8fc;
     --qp-backdrop: none;
     --qp-border: #e8e8f2;
@@ -373,7 +374,7 @@ body.theme-lavender {
 }
 
 /* 6. Forest (迷雾森林) */
-body.theme-forest {
+body.qra-theme-forest {
     --qp-bg: rgba(30, 40, 35, 0.75);
     --qp-backdrop: blur(15px);
     --qp-border: rgba(100, 150, 120, 0.2);
@@ -403,7 +404,7 @@ body.theme-forest {
 }
 
 /* 8. Dark Theme (暗黑模式) - 基于用户定制 */
-body.theme-dark {
+body.qra-theme-dark {
     /* 容器背景：极深灰/纯黑 #121212 */
     --qp-bg: #000000;
     --qp-backdrop: none;
@@ -2840,7 +2841,7 @@ body .qr-custom-select-option.is-disabled {
 /* =================================================================
    17. 主题：少女风 (Theme Cute)
    ================================================================= */
-body.theme-cute {
+body.qra-theme-cute {
     --qp-bg: rgba(255, 250, 252, 0.9);
     --qp-backdrop: blur(10px);
     --qp-border: #ffd1e3;
@@ -2872,12 +2873,12 @@ body.theme-cute {
 }
 
 /* Cute 专属：容器边框加强 */
-body.theme-cute :is(#qr-assistant, .qr-preview-menu) {
+body.qra-theme-cute :is(#qr-assistant, .qr-preview-menu) {
     border: 2px solid var(--qp-border) !important;
 }
 
 /* Cute 专属：按钮样式重写 */
-body.theme-cute .action-item {
+body.qra-theme-cute :where(#qr-assistant, .qr-preview-menu) .action-item {
     border: 1px solid #ffeef4 !important;
     box-shadow: 0 2px 6px rgba(255, 182, 193, 0.1) !important;
     font-weight: 500 !important;
@@ -2886,7 +2887,7 @@ body.theme-cute .action-item {
                 background-color 0.2s ease, box-shadow 0.2s ease !important;
 }
 
-body.theme-cute .action-item:hover {
+body.qra-theme-cute :where(#qr-assistant, .qr-preview-menu) .action-item:hover {
     border-color: #ffcae0 !important;
     box-shadow: 0 4px 12px rgba(255, 143, 177, 0.25) !important;
     color: #ff6b8b !important;
@@ -2895,7 +2896,7 @@ body.theme-cute .action-item:hover {
 /* Cute 专属：分组连接处处理 (已移除，使用通用无缝逻辑以消除横线) */
 
 /* Cute 专属：伪元素装饰 (左侧小爱心/圆点) */
-body.theme-cute .action-item::before {
+body.qra-theme-cute :where(#qr-assistant, .qr-preview-menu) .action-item::before {
     content: '';
     position: absolute;
     left: 10px;
@@ -2909,13 +2910,13 @@ body.theme-cute .action-item::before {
     pointer-events: none;
 }
 
-body.theme-cute .action-item:hover::before {
+body.qra-theme-cute :where(#qr-assistant, .qr-preview-menu) .action-item:hover::before {
     opacity: 1;
     transform: scale(1);
 }
 
 /* 当有装饰点时，文字稍微右移 */
-body.theme-cute .action-item:hover span {
+body.qra-theme-cute :where(#qr-assistant, .qr-preview-menu) .action-item:hover span {
     transform: translateX(4px);
     transition: transform 0.3s ease;
     display: inline-block;
@@ -2925,7 +2926,7 @@ body.theme-cute .action-item:hover span {
    18. 主题：古典风 (Theme Classical)
    Colors: #C96342 (朱砂), #FAF9F5 (宣纸), #F0EEE6 (云峰)
    ================================================================= */
-body.theme-classical {
+body.qra-theme-classical {
     --qp-bg: #FAF9F5;
     --qp-backdrop: none;
     --qp-border: #dcd8cc;
@@ -2960,13 +2961,13 @@ body.theme-classical {
 }
 
 /* Classical 专属：容器双层边框质感 */
-body.theme-classical :is(#qr-assistant, .qr-preview-menu) {
+body.qra-theme-classical :is(#qr-assistant, .qr-preview-menu) {
     border: 1px solid #dcd8cc !important;
     box-shadow: 0 10px 30px rgba(78, 52, 46, 0.15) !important;
 }
 
 /* Classical 专属：按钮设计 */
-body.theme-classical .action-item {
+body.qra-theme-classical :where(#qr-assistant, .qr-preview-menu) .action-item {
     border: 1px solid transparent !important;
     border-left: 3px solid rgba(0,0,0,0.05) !important;
     padding-left: 20px !important;
@@ -2976,7 +2977,7 @@ body.theme-classical .action-item {
     border-radius: 2px !important;
 }
 
-body.theme-classical .action-item:hover {
+body.qra-theme-classical :where(#qr-assistant, .qr-preview-menu) .action-item:hover {
     border-color: rgba(201, 99, 66, 0.1) !important;
     border-left-color: #C96342 !important;
     color: #C96342 !important;
@@ -2985,7 +2986,7 @@ body.theme-classical .action-item:hover {
     transform: translateX(2px) !important;
 }
 
-body.theme-classical .action-item:active {
+body.qra-theme-classical :where(#qr-assistant, .qr-preview-menu) .action-item:active {
     background-color: #eaddcf !important;
     border-left-color: #a04020 !important;
     color: #8a3619 !important;
@@ -2993,7 +2994,7 @@ body.theme-classical .action-item:active {
 }
 
 /* 头部样式微调 */
-body.theme-classical #qr-assistant-onboarding-header {
+body.qra-theme-classical #qr-assistant-onboarding-header {
     border: 1px solid #dcd8cc !important;
     background: linear-gradient(to bottom, #FAF9F5, #F0EEE6) !important;
 }
@@ -3228,7 +3229,7 @@ body.theme-classical #qr-assistant-onboarding-header {
    参考 hide 插件的 Galgame 主题（暖纸多层渐变 + 细点纹理 + 珊瑚橙点睛）
    + 圆角纸卡 + 底部硬阴影（贴纸感），不使用斜切/直角造型。
    ================================================================= */
-body.theme-letter {
+body.qra-theme-letter {
     --qp-bg: linear-gradient(165deg, #fffaf4 0%, #f9ede0 52%, #f3e2d0 100%);
     --qp-backdrop: none;
     --qp-border: #e6d2bd;
@@ -3296,7 +3297,7 @@ body.theme-letter {
 }
 
 /* --- 容器：暖纸多层渐变 + 细点纹理 + 内高光 + 底部硬阴影 --- */
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) {
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) {
     border: 2px solid var(--qp-letter-border) !important;
     border-radius: 18px !important;
     background: var(--qp-letter-paper-bg) !important;
@@ -3308,12 +3309,12 @@ body.theme-letter :is(#qr-assistant, .qr-preview-menu) {
 }
 
 /* 遮罩层：暖褐薄纱 */
-body.theme-letter #quick-reply-backdrop {
+body.qra-theme-letter #quick-reply-backdrop {
     background-color: rgba(74, 61, 54, 0.32);
 }
 
 /* --- 菜单按钮：圆角纸卡 + 内高光，悬停轻抬并转珊瑚描边 --- */
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item {
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item {
     position: relative;
     background: linear-gradient(180deg, rgba(255, 253, 249, 0.97) 0%, rgba(255, 249, 242, 0.93) 100%) !important;
     border: 1px solid var(--qp-letter-card-border) !important;
@@ -3330,13 +3331,13 @@ body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item {
         color 0.18s ease !important;
 }
 
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item > span {
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item > span {
     transform: none !important;
     display: inline-block;
     transition: color 0.18s ease !important;
 }
 
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item:hover {
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item:hover {
     background: linear-gradient(180deg, #fffdf9 0%, #fdf4ea 100%) !important;
     border-color: rgba(224, 123, 108, 0.55) !important;
     color: var(--qp-letter-accent-text) !important;
@@ -3347,8 +3348,8 @@ body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item:hover {
     transform: translateY(-2px) !important;
 }
 
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item:active,
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.active {
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item:active,
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.active {
     background: linear-gradient(180deg, #fdf0e5 0%, #fbe6d6 100%) !important;
     border-color: var(--qp-letter-accent) !important;
     color: var(--qp-letter-accent-text) !important;
@@ -3357,14 +3358,14 @@ body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.active {
 }
 
 /* 分组连接：同组按钮紧贴成一张纸卡（首尾圆角，组内无缝） */
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-start {
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-start {
     border-radius: 12px 12px 0 0 !important;
     margin-bottom: 0 !important;
     border-bottom: none !important;
     box-shadow: var(--qp-letter-inset) !important;
 }
 
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-middle {
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-middle {
     border-radius: 0 !important;
     margin-bottom: 0 !important;
     border-top: none !important;
@@ -3372,7 +3373,7 @@ body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-middle
     box-shadow: none !important;
 }
 
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-end {
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-end {
     border-radius: 0 0 12px 12px !important;
     margin-bottom: 14px !important;
     border-top: none !important;
@@ -3380,48 +3381,48 @@ body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-end {
 }
 
 /* 组内按钮不浮起，避免撕裂连接处 */
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-start,
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-middle,
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-end,
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-start:hover,
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-middle:hover,
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-end:hover,
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-start:active,
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-middle:active,
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-end:active,
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-start.active,
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-middle.active,
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-end.active {
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-start,
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-middle,
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-end,
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-start:hover,
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-middle:hover,
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-end:hover,
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-start:active,
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-middle:active,
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-end:active,
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-start.active,
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-middle.active,
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-end.active {
     transform: none !important;
 }
 
 /* 组内 hover/active 保持无内部横线，仅以背景与文字色反馈 */
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-start:hover,
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-middle:hover,
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-start:active,
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-middle:active,
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-start.active,
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-middle.active {
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-start:hover,
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-middle:hover,
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-start:active,
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-middle:active,
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-start.active,
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-middle.active {
     box-shadow: none !important;
 }
 
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-end:hover,
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-end:active,
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-end.active {
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-end:hover,
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-end:active,
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item.group-end.active {
     box-shadow: 0 3px 0 rgba(139, 96, 64, 0.14) !important;
 }
 
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item:last-child {
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-item:last-child {
     margin-bottom: 0 !important;
 }
 
 /* 滚动条：暖褐细条 */
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .action-list.is-scrolling::-webkit-scrollbar-thumb {
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .action-list.is-scrolling::-webkit-scrollbar-thumb {
     background-color: rgba(196, 165, 138, 0.6);
 }
 
 /* 空状态文字 */
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .empty-state {
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .empty-state {
     color: var(--qp-letter-ink-soft);
     font-style: normal;
     letter-spacing: 0.06em;
@@ -3429,12 +3430,12 @@ body.theme-letter :is(#qr-assistant, .qr-preview-menu) .empty-state {
 }
 
 /* --- 首次设置栏 --- */
-body.theme-letter #qr-assistant-onboarding-header {
+body.qra-theme-letter #qr-assistant-onboarding-header {
     background: linear-gradient(180deg, rgba(255, 251, 246, 0.95), rgba(250, 238, 226, 0.9)) !important;
     border-color: var(--qp-letter-card-border) !important;
 }
 
-body.theme-letter #qr-assistant .qr-ob-btn {
+body.qra-theme-letter #qr-assistant .qr-ob-btn {
     background: linear-gradient(180deg, #e88a76 0%, #e88a76 52%, #d96d58 52%, #d96d58 100%) !important;
     border-color: #d96d58 !important;
     border-radius: 999px !important;
@@ -3442,27 +3443,27 @@ body.theme-letter #qr-assistant .qr-ob-btn {
     box-shadow: 0 3px 0 rgba(139, 60, 44, 0.24) !important;
 }
 
-body.theme-letter #qr-assistant .qr-ob-btn:hover {
+body.qra-theme-letter #qr-assistant .qr-ob-btn:hover {
     background: linear-gradient(180deg, #e07b6c 0%, #e07b6c 52%, #cc6a5c 52%, #cc6a5c 100%) !important;
     opacity: 1 !important;
 }
 
-body.theme-letter #qr-assistant .qr-ob-theme-field .qr-custom-select-trigger,
-body.theme-letter #qr-assistant .qr-ob-chip-btn,
-body.theme-letter #qr-assistant .qr-ob-toggle-chip {
+body.qra-theme-letter #qr-assistant .qr-ob-theme-field .qr-custom-select-trigger,
+body.qra-theme-letter #qr-assistant .qr-ob-chip-btn,
+body.qra-theme-letter #qr-assistant .qr-ob-toggle-chip {
     border-radius: 10px !important;
     border-color: var(--qp-letter-card-border) !important;
     background: rgba(255, 253, 249, 0.95) !important;
     box-shadow: var(--qp-letter-inset);
 }
 
-body.theme-letter #qr-assistant .qr-ob-toggle-chip.is-checked {
+body.qra-theme-letter #qr-assistant .qr-ob-toggle-chip.is-checked {
     border-color: rgba(224, 123, 108, 0.65) !important;
     background: rgba(255, 242, 234, 0.96) !important;
 }
 
 /* 预览态退出按钮容器 */
-body.theme-letter #qr-preview-exit-container {
+body.qra-theme-letter #qr-preview-exit-container {
     background: rgba(252, 243, 233, 0.96) !important;
     border-top: 1px solid var(--qp-letter-card-border) !important;
 }
@@ -3472,7 +3473,7 @@ body.theme-letter #qr-preview-exit-container {
    ================================================================= */
 
 /* --- 21.1 落日橘海 (Theme Sunset) --- */
-body.theme-sunset {
+body.qra-theme-sunset {
     --qp-bg:
         radial-gradient(circle at 12% 0%, rgba(255, 210, 156, 0.45) 0%, transparent 48%),
         radial-gradient(circle at 92% 100%, rgba(255, 160, 122, 0.28) 0%, transparent 50%),
@@ -3505,30 +3506,30 @@ body.theme-sunset {
     --qp-bg-header-bg: rgba(255, 245, 234, 0.66);
 }
 
-body.theme-sunset :is(#qr-assistant, .qr-preview-menu) .action-item {
+body.qra-theme-sunset :is(#qr-assistant, .qr-preview-menu) .action-item {
     border: 1px solid rgba(240, 190, 152, 0.55) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82), 0 2px 6px rgba(178, 86, 44, 0.06) !important;
 }
 
-body.theme-sunset :is(#qr-assistant, .qr-preview-menu) .action-item:hover {
+body.qra-theme-sunset :is(#qr-assistant, .qr-preview-menu) .action-item:hover {
     border-color: rgba(224, 103, 60, 0.58) !important;
     color: #c24b22 !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 16px rgba(224, 103, 60, 0.16) !important;
 }
 
-body.theme-sunset #qr-assistant-onboarding-header {
+body.qra-theme-sunset #qr-assistant-onboarding-header {
     background: linear-gradient(180deg, rgba(255, 249, 242, 0.92), rgba(255, 236, 218, 0.85)) !important;
     border-color: rgba(235, 165, 122, 0.48) !important;
 }
 
-body.theme-sunset #qr-assistant .qr-ob-btn {
+body.qra-theme-sunset #qr-assistant .qr-ob-btn {
     background: linear-gradient(135deg, #ef8558 0%, #dc5f36 100%) !important;
     border-color: #dc5f36 !important;
     border-radius: 999px !important;
 }
 
 /* --- 21.2 午夜星穹 (Theme Midnight) --- */
-body.theme-midnight {
+body.qra-theme-midnight {
     --qp-bg:
         radial-gradient(circle at 84% 12%, rgba(125, 211, 252, 0.18) 0%, transparent 40%),
         radial-gradient(circle at 14% 88%, rgba(129, 140, 248, 0.16) 0%, transparent 42%),
@@ -3563,34 +3564,34 @@ body.theme-midnight {
     --qp-bg-header-bg: rgba(11, 19, 38, 0.66);
 }
 
-body.theme-midnight :is(#qr-assistant, .qr-preview-menu) {
+body.qra-theme-midnight :is(#qr-assistant, .qr-preview-menu) {
     background-size: auto, auto, 26px 26px, auto !important;
 }
 
-body.theme-midnight :is(#qr-assistant, .qr-preview-menu) .action-item {
+body.qra-theme-midnight :is(#qr-assistant, .qr-preview-menu) .action-item {
     border: 1px solid rgba(147, 197, 253, 0.16) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
 }
 
-body.theme-midnight :is(#qr-assistant, .qr-preview-menu) .action-item:hover {
+body.qra-theme-midnight :is(#qr-assistant, .qr-preview-menu) .action-item:hover {
     border-color: rgba(125, 211, 252, 0.55) !important;
     color: #f0f9ff !important;
     box-shadow: 0 0 18px rgba(125, 211, 252, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
 }
 
-body.theme-midnight #qr-assistant-onboarding-header {
+body.qra-theme-midnight #qr-assistant-onboarding-header {
     background: rgba(10, 17, 34, 0.72) !important;
     border-color: rgba(147, 197, 253, 0.24) !important;
 }
 
-body.theme-midnight #qr-assistant .qr-ob-btn {
+body.qra-theme-midnight #qr-assistant .qr-ob-btn {
     background: linear-gradient(135deg, #38bdf8 0%, #6366f1 100%) !important;
     border-color: rgba(125, 211, 252, 0.45) !important;
     border-radius: 999px !important;
 }
 
 /* --- 21.3 清茶青瓷 (Theme Celadon) --- */
-body.theme-celadon {
+body.qra-theme-celadon {
     --qp-bg:
         radial-gradient(circle at 18% 0%, rgba(255, 255, 255, 0.58) 0%, transparent 45%),
         radial-gradient(circle at 86% 100%, rgba(124, 199, 174, 0.22) 0%, transparent 48%),
@@ -3623,30 +3624,30 @@ body.theme-celadon {
     --qp-bg-header-bg: rgba(242, 250, 246, 0.68);
 }
 
-body.theme-celadon :is(#qr-assistant, .qr-preview-menu) .action-item {
+body.qra-theme-celadon :is(#qr-assistant, .qr-preview-menu) .action-item {
     border: 1px solid rgba(182, 216, 201, 0.65) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 2px 6px rgba(35, 60, 52, 0.05) !important;
 }
 
-body.theme-celadon :is(#qr-assistant, .qr-preview-menu) .action-item:hover {
+body.qra-theme-celadon :is(#qr-assistant, .qr-preview-menu) .action-item:hover {
     border-color: rgba(47, 133, 107, 0.52) !important;
     color: #1c6650 !important;
     box-shadow: 0 6px 14px rgba(47, 133, 107, 0.14) !important;
 }
 
-body.theme-celadon #qr-assistant-onboarding-header {
+body.qra-theme-celadon #qr-assistant-onboarding-header {
     background: linear-gradient(180deg, rgba(245, 251, 248, 0.94), rgba(230, 244, 237, 0.88)) !important;
     border-color: rgba(162, 204, 186, 0.52) !important;
 }
 
-body.theme-celadon #qr-assistant .qr-ob-btn {
+body.qra-theme-celadon #qr-assistant .qr-ob-btn {
     background: linear-gradient(135deg, #3b9c7e 0%, #2a7860 100%) !important;
     border-color: #2a7860 !important;
     border-radius: 999px !important;
 }
 
 /* --- 21.4 黑金轻奢 (Theme Obsidian Gold) --- */
-body.theme-obsidian-gold {
+body.qra-theme-obsidian-gold {
     --qp-bg:
         radial-gradient(circle at 50% 0%, rgba(217, 177, 102, 0.16) 0%, transparent 48%),
         linear-gradient(155deg, #131210 0%, #1d1a15 55%, #141210 100%);
@@ -3679,24 +3680,24 @@ body.theme-obsidian-gold {
     --qp-bg-header-bg: rgba(16, 14, 11, 0.68);
 }
 
-body.theme-obsidian-gold :is(#qr-assistant, .qr-preview-menu) .action-item {
+body.qra-theme-obsidian-gold :is(#qr-assistant, .qr-preview-menu) .action-item {
     border: 1px solid rgba(217, 177, 102, 0.20) !important;
     box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.08) !important;
     letter-spacing: 0.03em;
 }
 
-body.theme-obsidian-gold :is(#qr-assistant, .qr-preview-menu) .action-item:hover {
+body.qra-theme-obsidian-gold :is(#qr-assistant, .qr-preview-menu) .action-item:hover {
     border-color: rgba(226, 190, 118, 0.66) !important;
     color: #ffe9b8 !important;
     box-shadow: 0 0 18px rgba(217, 177, 102, 0.20), inset 0 1px 0 rgba(255, 240, 200, 0.18) !important;
 }
 
-body.theme-obsidian-gold #qr-assistant-onboarding-header {
+body.qra-theme-obsidian-gold #qr-assistant-onboarding-header {
     background: rgba(15, 13, 11, 0.78) !important;
     border-color: rgba(217, 177, 102, 0.30) !important;
 }
 
-body.theme-obsidian-gold #qr-assistant .qr-ob-btn {
+body.qra-theme-obsidian-gold #qr-assistant .qr-ob-btn {
     background: linear-gradient(135deg, #e2bd74 0%, #b88b3d 100%) !important;
     border-color: rgba(226, 189, 116, 0.65) !important;
     color: #1a150e !important;
@@ -3704,7 +3705,7 @@ body.theme-obsidian-gold #qr-assistant .qr-ob-btn {
 }
 
 /* --- 21.5 薄荷海盐 (Theme Sea Salt) --- */
-body.theme-seasalt {
+body.qra-theme-seasalt {
     --qp-bg:
         radial-gradient(circle at 12% 10%, rgba(255, 255, 255, 0.68) 0%, transparent 44%),
         radial-gradient(circle at 88% 90%, rgba(125, 224, 215, 0.26) 0%, transparent 48%),
@@ -3737,30 +3738,30 @@ body.theme-seasalt {
     --qp-bg-header-bg: rgba(240, 250, 255, 0.68);
 }
 
-body.theme-seasalt :is(#qr-assistant, .qr-preview-menu) .action-item {
+body.qra-theme-seasalt :is(#qr-assistant, .qr-preview-menu) .action-item {
     border: 1px solid rgba(184, 224, 244, 0.68) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90), 0 2px 6px rgba(34, 128, 172, 0.06) !important;
 }
 
-body.theme-seasalt :is(#qr-assistant, .qr-preview-menu) .action-item:hover {
+body.qra-theme-seasalt :is(#qr-assistant, .qr-preview-menu) .action-item:hover {
     border-color: rgba(34, 152, 204, 0.52) !important;
     color: #1374a2 !important;
     box-shadow: 0 6px 16px rgba(34, 152, 204, 0.16) !important;
 }
 
-body.theme-seasalt #qr-assistant-onboarding-header {
+body.qra-theme-seasalt #qr-assistant-onboarding-header {
     background: linear-gradient(180deg, rgba(243, 251, 255, 0.94), rgba(226, 245, 253, 0.88)) !important;
     border-color: rgba(164, 215, 240, 0.56) !important;
 }
 
-body.theme-seasalt #qr-assistant .qr-ob-btn {
+body.qra-theme-seasalt #qr-assistant .qr-ob-btn {
     background: linear-gradient(135deg, #38b6e6 0%, #1d8ec2 100%) !important;
     border-color: #1d8ec2 !important;
     border-radius: 999px !important;
 }
 
 /* --- 21.6 玫瑰丝绒 (Theme Velvet Rose) --- */
-body.theme-velvet-rose {
+body.qra-theme-velvet-rose {
     --qp-bg:
         radial-gradient(circle at 18% 0%, rgba(235, 149, 177, 0.18) 0%, transparent 45%),
         radial-gradient(circle at 88% 100%, rgba(168, 85, 128, 0.18) 0%, transparent 46%),
@@ -3794,55 +3795,55 @@ body.theme-velvet-rose {
     --qp-bg-header-bg: rgba(28, 14, 21, 0.66);
 }
 
-body.theme-velvet-rose :is(#qr-assistant, .qr-preview-menu) .action-item {
+body.qra-theme-velvet-rose :is(#qr-assistant, .qr-preview-menu) .action-item {
     border: 1px solid rgba(235, 165, 188, 0.18) !important;
     box-shadow: inset 0 1px 0 rgba(255, 226, 236, 0.08) !important;
 }
 
-body.theme-velvet-rose :is(#qr-assistant, .qr-preview-menu) .action-item:hover {
+body.qra-theme-velvet-rose :is(#qr-assistant, .qr-preview-menu) .action-item:hover {
     border-color: rgba(236, 150, 178, 0.58) !important;
     color: #fff2f6 !important;
     box-shadow: 0 0 18px rgba(236, 150, 178, 0.22), inset 0 1px 0 rgba(255, 230, 238, 0.16) !important;
 }
 
-body.theme-velvet-rose #qr-assistant-onboarding-header {
+body.qra-theme-velvet-rose #qr-assistant-onboarding-header {
     background: rgba(28, 14, 21, 0.74) !important;
     border-color: rgba(235, 165, 188, 0.26) !important;
 }
 
-body.theme-velvet-rose #qr-assistant .qr-ob-btn {
+body.qra-theme-velvet-rose #qr-assistant .qr-ob-btn {
     background: linear-gradient(135deg, #e88ca9 0%, #c66082 100%) !important;
     border-color: rgba(235, 165, 188, 0.48) !important;
     border-radius: 999px !important;
 }
 
 /* 6 套新主题通用分组无缝连接（消除同组按钮之间的双边线与悬停撕裂） */
-body:is(.theme-sunset, .theme-midnight, .theme-celadon, .theme-obsidian-gold, .theme-seasalt, .theme-velvet-rose) :is(#qr-assistant, .qr-preview-menu) .action-item.group-start {
+body:is(.qra-theme-sunset, .qra-theme-midnight, .qra-theme-celadon, .qra-theme-obsidian-gold, .qra-theme-seasalt, .qra-theme-velvet-rose) :is(#qr-assistant, .qr-preview-menu) .action-item.group-start {
     border-bottom: none !important;
     border-bottom-left-radius: 0 !important;
     border-bottom-right-radius: 0 !important;
     margin-bottom: 0 !important;
 }
 
-body:is(.theme-sunset, .theme-midnight, .theme-celadon, .theme-obsidian-gold, .theme-seasalt, .theme-velvet-rose) :is(#qr-assistant, .qr-preview-menu) .action-item.group-middle {
+body:is(.qra-theme-sunset, .qra-theme-midnight, .qra-theme-celadon, .qra-theme-obsidian-gold, .qra-theme-seasalt, .qra-theme-velvet-rose) :is(#qr-assistant, .qr-preview-menu) .action-item.group-middle {
     border-top: none !important;
     border-bottom: none !important;
     border-radius: 0 !important;
     margin-bottom: 0 !important;
 }
 
-body:is(.theme-sunset, .theme-midnight, .theme-celadon, .theme-obsidian-gold, .theme-seasalt, .theme-velvet-rose) :is(#qr-assistant, .qr-preview-menu) .action-item.group-end {
+body:is(.qra-theme-sunset, .qra-theme-midnight, .qra-theme-celadon, .qra-theme-obsidian-gold, .qra-theme-seasalt, .qra-theme-velvet-rose) :is(#qr-assistant, .qr-preview-menu) .action-item.group-end {
     border-top: none !important;
     border-top-left-radius: 0 !important;
     border-top-right-radius: 0 !important;
     margin-bottom: 10px !important;
 }
 
-body:is(.theme-sunset, .theme-midnight, .theme-celadon, .theme-obsidian-gold, .theme-seasalt, .theme-velvet-rose) :is(#qr-assistant, .qr-preview-menu) .action-item:is(.group-start, .group-middle, .group-end):hover {
+body:is(.qra-theme-sunset, .qra-theme-midnight, .qra-theme-celadon, .qra-theme-obsidian-gold, .qra-theme-seasalt, .qra-theme-velvet-rose) :is(#qr-assistant, .qr-preview-menu) .action-item:is(.group-start, .group-middle, .group-end):hover {
     transform: none !important;
 }
 
-body:is(.theme-sunset, .theme-midnight, .theme-celadon, .theme-obsidian-gold, .theme-seasalt, .theme-velvet-rose) :is(#qr-assistant, .qr-preview-menu) .action-item:last-child {
+body:is(.qra-theme-sunset, .qra-theme-midnight, .qra-theme-celadon, .qra-theme-obsidian-gold, .qra-theme-seasalt, .qra-theme-velvet-rose) :is(#qr-assistant, .qr-preview-menu) .action-item:last-child {
     margin-bottom: 0 !important;
 }
 
@@ -3974,18 +3975,18 @@ body.qr-panel-glass :is(#qr-assistant, .qr-preview-menu).qr-panel-glass #qr-prev
 }
 
 /* 各特色主题的统一分组外框质感 */
-body.theme-cute :is(#qr-assistant, .qr-preview-menu) .qr-action-group {
+body.qra-theme-cute :is(#qr-assistant, .qr-preview-menu) .qr-action-group {
     border: 1px solid #ffeef4 !important;
     box-shadow: 0 2px 6px rgba(255, 182, 193, 0.1) !important;
 }
 
-body.theme-classical :is(#qr-assistant, .qr-preview-menu) .qr-action-group {
+body.qra-theme-classical :is(#qr-assistant, .qr-preview-menu) .qr-action-group {
     border: 1px solid transparent !important;
     border-left: 3px solid rgba(0, 0, 0, 0.05) !important;
     border-radius: 2px !important;
 }
 
-body.theme-letter :is(#qr-assistant, .qr-preview-menu) .qr-action-group {
+body.qra-theme-letter :is(#qr-assistant, .qr-preview-menu) .qr-action-group {
     background: linear-gradient(180deg, rgba(255, 253, 249, 0.97) 0%, rgba(255, 249, 242, 0.93) 100%) !important;
     border: 1px solid var(--qp-letter-card-border) !important;
     border-radius: 12px !important;
@@ -3993,32 +3994,32 @@ body.theme-letter :is(#qr-assistant, .qr-preview-menu) .qr-action-group {
     margin-bottom: 14px !important;
 }
 
-body.theme-sunset :is(#qr-assistant, .qr-preview-menu) .qr-action-group {
+body.qra-theme-sunset :is(#qr-assistant, .qr-preview-menu) .qr-action-group {
     border: 1px solid rgba(240, 190, 152, 0.55) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.82), 0 2px 6px rgba(178, 86, 44, 0.06) !important;
 }
 
-body.theme-midnight :is(#qr-assistant, .qr-preview-menu) .qr-action-group {
+body.qra-theme-midnight :is(#qr-assistant, .qr-preview-menu) .qr-action-group {
     border: 1px solid rgba(147, 197, 253, 0.16) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
 }
 
-body.theme-celadon :is(#qr-assistant, .qr-preview-menu) .qr-action-group {
+body.qra-theme-celadon :is(#qr-assistant, .qr-preview-menu) .qr-action-group {
     border: 1px solid rgba(182, 216, 201, 0.65) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 2px 6px rgba(35, 60, 52, 0.05) !important;
 }
 
-body.theme-obsidian-gold :is(#qr-assistant, .qr-preview-menu) .qr-action-group {
+body.qra-theme-obsidian-gold :is(#qr-assistant, .qr-preview-menu) .qr-action-group {
     border: 1px solid rgba(217, 177, 102, 0.20) !important;
     box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.08) !important;
 }
 
-body.theme-seasalt :is(#qr-assistant, .qr-preview-menu) .qr-action-group {
+body.qra-theme-seasalt :is(#qr-assistant, .qr-preview-menu) .qr-action-group {
     border: 1px solid rgba(184, 224, 244, 0.68) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90), 0 2px 6px rgba(34, 128, 172, 0.06) !important;
 }
 
-body.theme-velvet-rose :is(#qr-assistant, .qr-preview-menu) .qr-action-group {
+body.qra-theme-velvet-rose :is(#qr-assistant, .qr-preview-menu) .qr-action-group {
     border: 1px solid rgba(235, 165, 188, 0.18) !important;
     box-shadow: inset 0 1px 0 rgba(255, 226, 236, 0.08) !important;
 }
@@ -4083,7 +4084,7 @@ html body.qr-panel-glass :is(#qr-assistant, .qr-preview-menu).qr-panel-glass .qr
 }
 
 /* 保留古典风组内悬停左侧朱砂微标 */
-html body.theme-classical :is(#qr-assistant, .qr-preview-menu):is(#qr-assistant, .qr-preview-menu) .qr-action-group > .action-item:hover {
+html body.qra-theme-classical :is(#qr-assistant, .qr-preview-menu):is(#qr-assistant, .qr-preview-menu) .qr-action-group > .action-item:hover {
     background: #ffffff !important;
     color: #C96342 !important;
 }
@@ -4291,20 +4292,6 @@ html body.theme-classical :is(#qr-assistant, .qr-preview-menu):is(#qr-assistant,
     flex: 1 1 auto;
 }
 
-.qr-theme-opt-icon {
-    width: 34px;
-    height: 34px;
-    flex: 0 0 34px;
-    border-radius: 10px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 14px;
-    color: var(--SmartThemeQuoteColor, var(--SmartThemeBodyColor));
-    background: color-mix(in srgb, var(--SmartThemeQuoteColor, #888888) 14%, transparent);
-    border: 1px solid color-mix(in srgb, var(--SmartThemeQuoteColor, #888888) 22%, transparent);
-}
-
 .qr-theme-opt-card .qr-setting-text {
     gap: 3px;
     min-width: 0;
@@ -4339,11 +4326,6 @@ html body.theme-classical :is(#qr-assistant, .qr-preview-menu):is(#qr-assistant,
     line-height: 1.45;
     color: var(--SmartThemeBodyColor);
     opacity: 0.64;
-}
-
-.qr-panel-bg-status.is-active-status {
-    opacity: 0.84 !important;
-    color: color-mix(in srgb, var(--SmartThemeQuoteColor, var(--SmartThemeBodyColor)) 52%, var(--SmartThemeBodyColor)) !important;
 }
 
 /* 第二行开关网格：宽面板自动双列并排，窄面板/手机端单列堆叠 */
@@ -4381,19 +4363,25 @@ html body.theme-classical :is(#qr-assistant, .qr-preview-menu):is(#qr-assistant,
 
 .qr-panel-bg-card-top {
     display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
     justify-content: space-between;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
 }
 
 .qr-panel-bg-mode-wrap {
-    flex: 0 0 auto;
+    margin-left: auto;
+    flex: 0 1 auto;
+    min-width: 0;
     max-width: 100%;
+    display: flex;
+    justify-content: flex-end;
 }
 
 /* 对齐 Context-Using 的 #cu-bg-image-select（14px / 12px 圆角 / 底部轻硬阴影 / 圆形角色头像） */
 .qr-panel-bg-trigger {
-    min-width: 148px;
+    min-width: 124px;
     max-width: 100%;
     box-sizing: border-box;
     display: inline-flex;
@@ -4941,17 +4929,17 @@ html body.theme-classical :is(#qr-assistant, .qr-preview-menu):is(#qr-assistant,
     white-space: nowrap;
 }
 
-/* 窄容器下「菜单面板背景」触发器自动全宽换行 */
-@container qr-theme-page (max-width: 440px) {
+/* 极窄容器下保持「设置菜单面板背景」单行左右排布，仅收紧按钮内边距与最小宽度 */
+@container qr-theme-page (max-width: 380px) {
     .qr-panel-bg-card-top {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 10px;
+        gap: 8px;
     }
 
-    .qr-panel-bg-mode-wrap,
     .qr-panel-bg-trigger {
-        width: 100%;
+        min-width: 108px;
+        padding: 7px 10px;
+        gap: 6px;
+        font-size: 12.5px;
     }
 }
 
@@ -4973,13 +4961,5 @@ html body.theme-classical :is(#qr-assistant, .qr-preview-menu):is(#qr-assistant,
 
     .qr-theme-opt-main {
         gap: 9px;
-    }
-
-    .qr-theme-opt-icon {
-        width: 30px;
-        height: 30px;
-        flex-basis: 30px;
-        border-radius: 9px;
-        font-size: 13px;
     }
 }

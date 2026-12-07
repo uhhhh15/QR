@@ -4,7 +4,7 @@ import { fetchQuickReplies } from './api.js';
 import { sharedState } from './state.js';
 import { applyWhitelistDOMChanges } from './whitelist.js';
 import { Logger, LogCategory } from './logger.js';
-import { saveSettings, applyThemeStyles, applyThemeWithRipple, updateIconDisplay, buildThemeOptionsHtml, syncAppearanceControls, refreshPanelBgQuickPicks, openPanelBgCustomModal, getCurrentCharacterBackgroundInfo, getPanelBgModeMeta } from './settings.js';
+import { saveSettings, applyThemeStyles, applyThemeWithRipple, updateIconDisplay, buildThemeOptionsHtml, syncAppearanceControls, refreshPanelBgQuickPicks, openPanelBgCustomModal, getCurrentCharacterBackgroundInfo, getCurrentUserAvatarInfo, getPanelBgModeMeta } from './settings.js';
 import { enhanceSettingsSelects, closeAllSettingsSelects, destroySettingsSelects } from './custom-select.js';
 import { translate } from '../../../i18n.js';
 
@@ -380,7 +380,9 @@ export function updateMenuVisibilityUI() {
 
         // 先在隐藏状态下渲染内容，再显示菜单，避免首次打开时出现"由小变大"的视觉跳变
         try {
-            if (settings?.firstTimeSetupPending) {
+            const parsedOnboardingVersion = Number(settings?.onboardingHeaderVersion);
+            const seenOnboardingVersion = Number.isFinite(parsedOnboardingVersion) ? parsedOnboardingVersion : 0;
+            if (seenOnboardingVersion < Constants.ONBOARDING_HEADER_VERSION) {
                 renderOnboardingHeader(menu, settings);
             } else {
                 const header = document.getElementById(Constants.ID_ONBOARDING_HEADER);
@@ -533,7 +535,7 @@ function showCustomIconGuidance(menuContainer) {
         <div class="qr-ob-guidance-box">
             <div class="qr-ob-guidance-title">${translate('新增自定义图标', 'qra_onboarding_custom_guide_title')}</div>
             <div class="qr-ob-guidance-text">
-                ${translate('请点击酒馆顶部菜单栏的 <i class="fa-solid fa-cubes"></i> 扩展管理图标，找到 <strong>【QR助手】</strong>，切换到 <strong>"图标按钮"</strong> 页面新增并启用自定义图标。', 'qra_onboarding_custom_guide_text')}
+                ${translate('请点击酒馆顶部菜单栏的 <i class="fa-solid fa-cubes"></i> 扩展管理图标，找到 <strong>【QR助手】</strong>，切换到 <strong>"按钮图标"</strong> 页面新增并启用自定义图标。', 'qra_onboarding_custom_guide_text')}
             </div>
             <button class="qr-ob-btn" id="qr-ob-guidance-close">${translate('知道了', 'qra_onboarding_got_it')}</button>
         </div>
@@ -618,8 +620,12 @@ function renderOnboardingHeader(menuContainer, settings) {
     const isBlur = Boolean(settings.enableBackdrop);
     const isPanelGlass = Boolean(settings.panelGlassEnabled);
     const currentBgMode = settings.panelBgMode || Constants.PANEL_BG_MODES.NONE;
-    const charInfo = currentBgMode === Constants.PANEL_BG_MODES.CHARACTER ? getCurrentCharacterBackgroundInfo() : null;
-    const bgMeta = getPanelBgModeMeta(currentBgMode, charInfo);
+    const bgInfo = currentBgMode === Constants.PANEL_BG_MODES.CHARACTER
+        ? getCurrentCharacterBackgroundInfo()
+        : currentBgMode === Constants.PANEL_BG_MODES.USER
+            ? getCurrentUserAvatarInfo()
+            : null;
+    const bgMeta = getPanelBgModeMeta(currentBgMode, bgInfo);
     const bgVisualHtml = bgMeta.image
         ? `<img class="qr-ob-bg-avatar" src="${escapeAttr(bgMeta.image)}" alt="">`
         : `<i class="fa-solid ${bgMeta.icon}"></i>`;
@@ -628,6 +634,7 @@ function renderOnboardingHeader(menuContainer, settings) {
     const currentIconType = settings.iconType || Constants.ICON_TYPES.STAR;
     let currentSource = 'builtin';
     if (currentIconType === Constants.ICON_TYPES.CHARACTER_CARD) currentSource = 'character';
+    else if (currentIconType === Constants.ICON_TYPES.USER_AVATAR) currentSource = 'user';
     else if (currentIconType === Constants.ICON_TYPES.CUSTOM) currentSource = 'custom';
 
     const isIconActive = (source) => source === currentSource ? 'active' : '';
@@ -664,11 +671,15 @@ function renderOnboardingHeader(menuContainer, settings) {
                     <div id="${Constants.ID_ONBOARDING_PANEL_BG_MENU}" class="qr-ob-icon-menu">
                         <div class="qr-ob-icon-option ${isBgActive(Constants.PANEL_BG_MODES.NONE)}" data-bg-mode="${Constants.PANEL_BG_MODES.NONE}">
                             <i class="fa-solid fa-image"></i>
-                            <span>${translate('不设置背景图', 'qra_panel_bg_none')}</span>
+                            <span>${translate('不设置背景图（纯色背景）', 'qra_panel_bg_none_option')}</span>
                         </div>
                         <div class="qr-ob-icon-option ${isBgActive(Constants.PANEL_BG_MODES.CHARACTER)}" data-bg-mode="${Constants.PANEL_BG_MODES.CHARACTER}">
                             <i class="fa-solid fa-user"></i>
                             <span>${translate('当前角色卡作为背景图', 'qra_panel_bg_character_option')}</span>
+                        </div>
+                        <div class="qr-ob-icon-option ${isBgActive(Constants.PANEL_BG_MODES.USER)}" data-bg-mode="${Constants.PANEL_BG_MODES.USER}">
+                            <i class="fa-solid fa-circle-user"></i>
+                            <span>${translate('当前User头像作为背景图', 'qra_panel_bg_user_option')}</span>
                         </div>
                         <div class="qr-ob-icon-option ${isBgActive(Constants.PANEL_BG_MODES.CUSTOM)}" data-bg-mode="${Constants.PANEL_BG_MODES.CUSTOM}">
                             <i class="fa-solid fa-link"></i>
@@ -677,15 +688,19 @@ function renderOnboardingHeader(menuContainer, settings) {
                     </div>
                 </div>
                 <div class="qr-ob-popover-wrap">
-                    <button type="button" id="${Constants.ID_ONBOARDING_ICON_SOURCE}" class="qr-ob-chip-btn" title="${translate('切换图标来源', 'qra_onboarding_icon')}">
+                    <button type="button" id="${Constants.ID_ONBOARDING_ICON_SOURCE}" class="qr-ob-chip-btn" title="${translate('切换图标来源', 'qra_onboarding_icon_tip')}">
                         <span class="qr-ob-chip-visual"><i class="fa-solid fa-icons"></i></span>
-                        <span class="qr-ob-chip-label">${translate('设置图标', 'qra_onboarding_icon')}</span>
+                        <span class="qr-ob-chip-label">${translate('按钮图标', 'qra_onboarding_icon')}</span>
                         <i class="fa-solid fa-chevron-down qr-ob-chip-caret" aria-hidden="true"></i>
                     </button>
                     <div id="${Constants.ID_ONBOARDING_ICON_MENU}" class="qr-ob-icon-menu">
                         <div class="qr-ob-icon-option ${isIconActive('character')}" data-source="character">
                             <i class="fa-solid fa-user"></i>
                             <span>${translate('当前角色卡', 'qra_onboarding_char_card')}</span>
+                        </div>
+                        <div class="qr-ob-icon-option ${isIconActive('user')}" data-source="user">
+                            <i class="fa-solid fa-circle-user"></i>
+                            <span>${translate('当前User头像', 'qra_onboarding_user_avatar')}</span>
                         </div>
                         <div class="qr-ob-icon-option ${isIconActive('builtin')}" data-source="builtin">
                             <i class="fa-solid fa-star-and-crescent"></i>
@@ -789,12 +804,18 @@ function renderOnboardingHeader(menuContainer, settings) {
             }
 
             // 切换前保存当前内置图标快照
-            if (settings.iconType !== Constants.ICON_TYPES.CUSTOM && settings.iconType !== Constants.ICON_TYPES.CHARACTER_CARD) {
+            if (
+                settings.iconType !== Constants.ICON_TYPES.CUSTOM
+                && settings.iconType !== Constants.ICON_TYPES.CHARACTER_CARD
+                && settings.iconType !== Constants.ICON_TYPES.USER_AVATAR
+            ) {
                 settings._builtinIconType = settings.iconType;
             }
 
             if (source === 'character') {
                 settings.iconType = Constants.ICON_TYPES.CHARACTER_CARD;
+            } else if (source === 'user') {
+                settings.iconType = Constants.ICON_TYPES.USER_AVATAR;
             } else {
                 settings.iconType = settings._builtinIconType || Constants.ICON_TYPES.STAR;
             }
@@ -839,6 +860,7 @@ function renderOnboardingHeader(menuContainer, settings) {
     const btnDone = document.getElementById(Constants.ID_ONBOARDING_BTN_DONE);
     btnDone.addEventListener('click', () => {
         // 标记为已完成
+        settings.onboardingHeaderVersion = Constants.ONBOARDING_HEADER_VERSION;
         settings.firstTimeSetupPending = false;
         saveSettings(); // 保存最终结果
         abortCtrl.abort();

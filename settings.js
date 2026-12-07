@@ -7,6 +7,7 @@ import { attachScrollListener, showTooltip, hideTooltip } from './ui.js';
 import { checkForUpdates, performUpdate } from './update.js';
 import { Logger, LogLevel, LogCategory } from './logger.js';
 import { translate, getCurrentLocale } from '../../../i18n.js';
+import { user_avatar } from '../../../personas.js';
 import { helpDocs, announcementDocs } from './dict.js';
 
 // 同步原版 Quick Reply v2 "合并按钮" 开关状态到我们的面板
@@ -186,6 +187,24 @@ export function updateIconDisplay() {
             myIconElement = button.querySelector('i');
         }
 
+    } else if (iconType === Constants.ICON_TYPES.USER_AVATAR) {
+        const { thumbUrl } = getCurrentUserAvatarInfo();
+        if (thumbUrl) {
+            const img = document.createElement('img');
+            img.src = thumbUrl;
+            img.alt = "user";
+            img.className = 'qr-character-avatar qr-user-avatar';
+            img.onerror = () => {
+                disconnectCharacterAvatarObserver();
+                button.innerHTML = '<i class="fa-solid fa-user"></i>';
+            };
+            button.appendChild(img);
+            myIconElement = img;
+        } else {
+            button.innerHTML = '<i class="fa-solid fa-user"></i>';
+            myIconElement = button.querySelector('i');
+        }
+
     } else if (iconType === Constants.ICON_TYPES.FONTAWESOME && faIconCode) {
         button.innerHTML = faIconCode;
         myIconElement = button.querySelector('i, svg');
@@ -301,6 +320,20 @@ export function getCurrentCharacterBackgroundInfo() {
     }
 
     return { url: '', name: '' };
+}
+
+// 获取当前 User (Persona) 头像原图路径、缩略图路径与用户名
+export function getCurrentUserAvatarInfo() {
+    const file = typeof user_avatar === 'string' ? user_avatar.trim() : '';
+    if (!file || file === 'none') return { url: '', thumbUrl: '', name: '' };
+    const context = window.SillyTavern?.getContext?.();
+    const thumbUrl = context?.getThumbnailUrl?.('persona', file)
+        || `/thumbnail?type=persona&file=${encodeURIComponent(file)}`;
+    return {
+        url: `/User%20Avatars/${encodeURIComponent(file)}`,
+        thumbUrl,
+        name: context?.name1 || '',
+    };
 }
 
 // 校验并安全转义背景图 URL，防止注入破坏 CSS 变量
@@ -525,15 +558,11 @@ export function createSettingsHtml() {
                         <div class="qr-theme-opt-card qr-panel-bg-card">
                             <div class="qr-panel-bg-card-top">
                                 <div class="qr-theme-opt-main">
-                                    <span class="qr-theme-opt-icon" aria-hidden="true">
-                                        <i class="fa-solid fa-image"></i>
-                                    </span>
                                     <div class="qr-setting-text">
                                         <h3 class="qr-theme-opt-heading">
-                                            <span data-i18n="qra_card_panel_bg_title">菜单面板背景</span>
+                                            <span data-i18n="qra_card_panel_bg_heading">设置菜单面板背景</span>
                                             <i class="fa-solid fa-circle-question qr-setting-help-icon" data-help="panelBg" data-i18n="[title]qra_help_tooltip" title="查看详细说明"></i>
                                         </h3>
-                                        <p id="${Constants.ID_PANEL_BG_CHAR_HINT}" class="qr-panel-bg-status" data-i18n="qra_card_panel_bg_desc">可选当前角色卡或自定义图片作为菜单底图</p>
                                     </div>
                                 </div>
                                 <div class="qr-panel-bg-mode-wrap">
@@ -543,10 +572,13 @@ export function createSettingsHtml() {
                                     </button>
                                     <div id="${Constants.ID_PANEL_BG_MODE_MENU}" class="qr-panel-bg-menu" role="menu" hidden>
                                         <button type="button" class="qr-panel-bg-menu-item" role="menuitemradio" aria-checked="false" data-bg-mode="${Constants.PANEL_BG_MODES.NONE}">
-                                            <i class="fa-solid fa-image"></i><span data-i18n="qra_panel_bg_none">不设置背景图</span>
+                                            <i class="fa-solid fa-image"></i><span data-i18n="qra_panel_bg_none_option">不设置背景图（纯色背景）</span>
                                         </button>
                                         <button type="button" class="qr-panel-bg-menu-item" role="menuitemradio" aria-checked="false" data-bg-mode="${Constants.PANEL_BG_MODES.CHARACTER}">
                                             <i class="fa-solid fa-user"></i><span data-i18n="qra_panel_bg_character_option">当前角色卡作为背景图</span>
+                                        </button>
+                                        <button type="button" class="qr-panel-bg-menu-item" role="menuitemradio" aria-checked="false" data-bg-mode="${Constants.PANEL_BG_MODES.USER}">
+                                            <i class="fa-solid fa-circle-user"></i><span data-i18n="qra_panel_bg_user_option">当前User头像作为背景图</span>
                                         </button>
                                         <button type="button" class="qr-panel-bg-menu-item" role="menuitemradio" aria-checked="false" data-bg-mode="${Constants.PANEL_BG_MODES.CUSTOM}">
                                             <i class="fa-solid fa-link"></i><span data-i18n="qra_panel_bg_custom_option">上传自定义图片（图床链接）</span>
@@ -576,15 +608,12 @@ export function createSettingsHtml() {
                             <!-- 菜单毛玻璃效果 -->
                             <div class="qr-theme-opt-card qr-theme-toggle-card">
                                 <div class="qr-theme-opt-main">
-                                    <span class="qr-theme-opt-icon" aria-hidden="true">
-                                        <i class="fa-solid fa-wand-sparkles"></i>
-                                    </span>
                                     <div class="qr-setting-text">
                                         <h3 class="qr-theme-opt-heading">
                                             <span data-i18n="qra_card_panel_glass_title">菜单毛玻璃效果</span>
                                             <i class="fa-solid fa-circle-question qr-setting-help-icon" data-help="panelGlass" data-i18n="[title]qra_help_tooltip" title="查看详细说明"></i>
                                         </h3>
-                                        <p data-i18n="qra_card_panel_glass_desc">为菜单本体叠加通透毛玻璃质感，可自由搭配所有主题与背景图</p>
+                                        <p data-i18n="qra_card_panel_glass_desc">为菜单面板增加毛玻璃样式</p>
                                     </div>
                                 </div>
                                 <label class="qr-toggle">
@@ -596,15 +625,12 @@ export function createSettingsHtml() {
                             <!-- 聊天背景模糊效果 -->
                             <div class="qr-theme-opt-card qr-theme-toggle-card">
                                 <div class="qr-theme-opt-main">
-                                    <span class="qr-theme-opt-icon" aria-hidden="true">
-                                        <i class="fa-solid fa-circle-half-stroke"></i>
-                                    </span>
                                     <div class="qr-setting-text">
                                         <h3 class="qr-theme-opt-heading">
                                             <span data-i18n="qra_card_backdrop_title">聊天背景模糊效果</span>
                                             <i class="fa-solid fa-circle-question qr-setting-help-icon" data-help="backdrop" data-i18n="[title]qra_help_tooltip" title="查看详细说明"></i>
                                         </h3>
-                                        <p data-i18n="qra_card_backdrop_desc">打开菜单时对聊天背景应用毛玻璃模糊遮罩</p>
+                                        <p data-i18n="qra_card_backdrop_desc">菜单打开时，聊天背景模糊化</p>
                                     </div>
                                 </div>
                                 <label class="qr-toggle">
@@ -626,6 +652,7 @@ export function createSettingsHtml() {
                             <select id="${Constants.ID_ICON_SOURCE_SELECT}" class="text_pole" style="flex:1;">
                                 <option value="builtin" data-i18n="qra_icon_source_builtin">内置图标</option>
                                 <option value="character" data-i18n="qra_icon_source_character">当前角色卡</option>
+                                <option value="user" data-i18n="qra_icon_source_user">当前User头像</option>
                                 <option value="custom" data-i18n="qra_icon_source_custom">自定义图标</option>
                             </select>
                         </div>
@@ -685,6 +712,23 @@ export function createSettingsHtml() {
                                     <span style="font-size: 13px;" data-i18n="qra_char_avatar_rotation">开启头像旋转动画</span>
                                     <label class="qr-toggle">
                                         <input type="checkbox" id="qr-toggle-avatar-rotation">
+                                        <span class="qr-slider"></span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- A3. 当前User头像面板 -->
+                            <div id="${Constants.ID_PANEL_USER}" class="qr-icon-panel">
+                                <p style="text-align:center; opacity:0.6; font-size:13px; margin:0;" data-i18n="qra_user_desc">显示当前用户（Persona）的头像作为按钮图标，切换 Persona 时自动更新</p>
+                                <div class="qr-icon-preview-box" id="${Constants.ID_PANEL_USER}-preview">
+                                    <span data-i18n="qra_user_no_avatar">无User头像</span>
+                                    <span class="qr-icon-preview-label" data-i18n="qra_label_preview">预览</span>
+                                </div>
+                                <!-- 头像旋转控制开关 -->
+                                <div style="margin-top: 15px; border-top: 1px solid var(--SmartThemeBorderColor, rgba(255,255,255,0.1)); padding-top: 10px; display: flex; justify-content: space-between; align-items: center;">
+                                    <span style="font-size: 13px;" data-i18n="qra_char_avatar_rotation">开启头像旋转动画</span>
+                                    <label class="qr-toggle">
+                                        <input type="checkbox" id="qr-toggle-user-avatar-rotation">
                                         <span class="qr-slider"></span>
                                     </label>
                                 </div>
@@ -1002,14 +1046,16 @@ export function loadAndApplySettings() {
 
     const isCustom = settings.iconType === Constants.ICON_TYPES.CUSTOM;
     const isCharacter = settings.iconType === Constants.ICON_TYPES.CHARACTER_CARD;
-    const isBuiltin = !isCustom && !isCharacter;
+    const isUser = settings.iconType === Constants.ICON_TYPES.USER_AVATAR;
+    const isBuiltin = !isCustom && !isCharacter && !isUser;
     const sourceSelect = document.getElementById(Constants.ID_ICON_SOURCE_SELECT);
     const panelBuiltin = document.getElementById(Constants.ID_PANEL_BUILTIN);
     const panelCustom = document.getElementById(Constants.ID_PANEL_CUSTOM);
     const panelCharacter = document.getElementById(Constants.ID_PANEL_CHARACTER);
+    const panelUser = document.getElementById(Constants.ID_PANEL_USER);
 
     // 设置下拉框值并切换面板
-    if (sourceSelect) sourceSelect.value = isCustom ? 'custom' : isCharacter ? 'character' : 'builtin';
+    if (sourceSelect) sourceSelect.value = isCustom ? 'custom' : isCharacter ? 'character' : isUser ? 'user' : 'builtin';
 
     // 始终恢复所有面板的 DOM 状态，确保切换回来时不会丢失配置
     // 恢复内置图标面板状态
@@ -1040,16 +1086,25 @@ export function loadAndApplySettings() {
         if(panelCustom) panelCustom.classList.add('active');
         if(panelBuiltin) panelBuiltin.classList.remove('active');
         if(panelCharacter) panelCharacter.classList.remove('active');
+        if(panelUser) panelUser.classList.remove('active');
         updateCustomPreview(settings.customIconUrl);
     } else if (isCharacter) {
         if(panelCharacter) panelCharacter.classList.add('active');
         if(panelBuiltin) panelBuiltin.classList.remove('active');
         if(panelCustom) panelCustom.classList.remove('active');
+        if(panelUser) panelUser.classList.remove('active');
         updateCharacterPreview();
+    } else if (isUser) {
+        if(panelUser) panelUser.classList.add('active');
+        if(panelBuiltin) panelBuiltin.classList.remove('active');
+        if(panelCustom) panelCustom.classList.remove('active');
+        if(panelCharacter) panelCharacter.classList.remove('active');
+        updateUserPreview();
     } else {
         if(panelBuiltin) panelBuiltin.classList.add('active');
         if(panelCustom) panelCustom.classList.remove('active');
         if(panelCharacter) panelCharacter.classList.remove('active');
+        if(panelUser) panelUser.classList.remove('active');
     }
 
     updateIconDisplay();
@@ -1099,6 +1154,10 @@ export function loadAndApplySettings() {
     const toggleAvatarRotation = document.getElementById('qr-toggle-avatar-rotation');
     if (toggleAvatarRotation) {
         toggleAvatarRotation.checked = settings.enableAvatarRotation || false;
+    }
+    const toggleUserAvatarRotation = document.getElementById('qr-toggle-user-avatar-rotation');
+    if (toggleUserAvatarRotation) {
+        toggleUserAvatarRotation.checked = settings.enableAvatarRotation || false;
     }
 
     // 初始化菜单按钮排序的按钮文本
@@ -1335,18 +1394,24 @@ export function setupEventListeners() {
             const val = e.target.value;
             const isCustom = val === 'custom';
             const isCharacter = val === 'character';
+            const isUser = val === 'user';
             const settings = window.SillyTavern.getContext().extensionSettings[Constants.EXTENSION_NAME];
 
             const panelCharacter = document.getElementById(Constants.ID_PANEL_CHARACTER);
+            const panelUser = document.getElementById(Constants.ID_PANEL_USER);
+            const isBuiltinIcon = (type) => type !== Constants.ICON_TYPES.CUSTOM
+                && type !== Constants.ICON_TYPES.CHARACTER_CARD
+                && type !== Constants.ICON_TYPES.USER_AVATAR;
 
             if (isCustom) {
                 // 切换前保存当前内置图标快照（如果当前是内置图标模式）
-                if (settings.iconType !== Constants.ICON_TYPES.CUSTOM && settings.iconType !== Constants.ICON_TYPES.CHARACTER_CARD) {
+                if (isBuiltinIcon(settings.iconType)) {
                     settings._builtinIconType = settings.iconType;
                 }
                 panelCustom.classList.add('active');
                 panelBuiltin.classList.remove('active');
                 if (panelCharacter) panelCharacter.classList.remove('active');
+                if (panelUser) panelUser.classList.remove('active');
                 settings.iconType = Constants.ICON_TYPES.CUSTOM;
 
                 // 自动选中第一个自定义图标（如果有且未选）
@@ -1357,18 +1422,31 @@ export function setupEventListeners() {
                 }
             } else if (isCharacter) {
                 // 切换前保存当前内置图标快照（如果当前是内置图标模式）
-                if (settings.iconType !== Constants.ICON_TYPES.CUSTOM && settings.iconType !== Constants.ICON_TYPES.CHARACTER_CARD) {
+                if (isBuiltinIcon(settings.iconType)) {
                     settings._builtinIconType = settings.iconType;
                 }
                 if (panelCharacter) panelCharacter.classList.add('active');
                 panelBuiltin.classList.remove('active');
                 panelCustom.classList.remove('active');
+                if (panelUser) panelUser.classList.remove('active');
                 settings.iconType = Constants.ICON_TYPES.CHARACTER_CARD;
                 updateCharacterPreview();
+            } else if (isUser) {
+                // 切换前保存当前内置图标快照（如果当前是内置图标模式）
+                if (isBuiltinIcon(settings.iconType)) {
+                    settings._builtinIconType = settings.iconType;
+                }
+                if (panelUser) panelUser.classList.add('active');
+                panelBuiltin.classList.remove('active');
+                panelCustom.classList.remove('active');
+                if (panelCharacter) panelCharacter.classList.remove('active');
+                settings.iconType = Constants.ICON_TYPES.USER_AVATAR;
+                updateUserPreview();
             } else {
                 panelBuiltin.classList.add('active');
                 panelCustom.classList.remove('active');
                 if (panelCharacter) panelCharacter.classList.remove('active');
+                if (panelUser) panelUser.classList.remove('active');
 
                 // 从保存的快照恢复内置图标类型
                 settings.iconType = settings._builtinIconType || Constants.ICON_TYPES.STAR;
@@ -1406,6 +1484,15 @@ export function setupEventListeners() {
         themeTab.addEventListener('click', () => {
             applyThemeStyles();
             refreshPanelBgQuickPicks();
+        });
+    }
+
+    // 按钮图标 TAB 点击事件
+    const iconTab = document.getElementById(Constants.ID_TAB_ICON);
+    if (iconTab) {
+        iconTab.addEventListener('click', () => {
+            updateCharacterPreview();
+            updateUserPreview();
         });
     }
 
@@ -1524,15 +1611,22 @@ export function setupEventListeners() {
     // 初始化日志设置
     initLogSettings();
 
-    // 头像旋转开关事件
-    const toggleAvatarRotation = document.getElementById('qr-toggle-avatar-rotation');
-    if (toggleAvatarRotation) {
-        toggleAvatarRotation.addEventListener('change', (e) => {
+    // 头像旋转开关事件（角色卡面板与User头像面板双向同步）
+    const rotationToggles = [
+        document.getElementById('qr-toggle-avatar-rotation'),
+        document.getElementById('qr-toggle-user-avatar-rotation'),
+    ].filter(Boolean);
+    rotationToggles.forEach((toggleEl) => {
+        toggleEl.addEventListener('change', (e) => {
+            const checked = e.target.checked;
             const settings = window.SillyTavern.getContext().extensionSettings[Constants.EXTENSION_NAME];
-            settings.enableAvatarRotation = e.target.checked;
+            settings.enableAvatarRotation = checked;
+            rotationToggles.forEach((other) => {
+                if (other !== toggleEl) other.checked = checked;
+            });
             saveSettings();
         });
-    }
+    });
 
     // 监听原生 QR v2 合并开关的改动，实现反向双向同步
     document.body.addEventListener('change', (e) => {
@@ -1600,12 +1694,20 @@ export function refreshPanelBgQuickPicks() {
     renderQuickPickChips(document.getElementById(Constants.ID_PANEL_BG_QUICK_PICKS), selectBgUrl);
 }
 
-export function getPanelBgModeMeta(mode, charInfo = null) {
+export function getPanelBgModeMeta(mode, bgInfo = null) {
     if (mode === Constants.PANEL_BG_MODES.CHARACTER) {
         return {
             icon: 'fa-user',
             label: translate('当前角色卡', 'qra_panel_bg_character'),
-            image: charInfo?.url || '',
+            image: bgInfo?.url || '',
+        };
+    }
+    if (mode === Constants.PANEL_BG_MODES.USER) {
+        const userInfo = bgInfo || getCurrentUserAvatarInfo();
+        return {
+            icon: 'fa-circle-user',
+            label: translate('当前User头像', 'qra_panel_bg_user'),
+            image: userInfo?.thumbUrl || userInfo?.url || '',
         };
     }
     if (mode === Constants.PANEL_BG_MODES.CUSTOM) {
@@ -1915,7 +2017,11 @@ export function syncAppearanceControls(source = '') {
     const isGlass = Boolean(settings.panelGlassEnabled);
     const isBlur = Boolean(settings.enableBackdrop);
     const bgMode = settings.panelBgMode || Constants.PANEL_BG_MODES.NONE;
-    const charInfo = bgMode === Constants.PANEL_BG_MODES.CHARACTER ? getCurrentCharacterBackgroundInfo() : null;
+    const bgInfo = bgMode === Constants.PANEL_BG_MODES.CHARACTER
+        ? getCurrentCharacterBackgroundInfo()
+        : bgMode === Constants.PANEL_BG_MODES.USER
+            ? getCurrentUserAvatarInfo()
+            : null;
 
     // 1. 设置面板控件
     if (source !== 'settings') {
@@ -1932,7 +2038,7 @@ export function syncAppearanceControls(source = '') {
     }
 
     syncPanelBgMenuActiveState(document.getElementById(Constants.ID_PANEL_BG_MODE_MENU), bgMode);
-    updatePanelBgModeTrigger(settings, charInfo);
+    updatePanelBgModeTrigger(settings, bgInfo);
 
     // 2. 首次设置栏控件（若当前存在）
     if (source !== 'onboarding') {
@@ -1965,8 +2071,8 @@ export function syncAppearanceControls(source = '') {
     refreshPanelBgQuickPicks();
 }
 
-// 刷新内嵌迷你预览标签与设置页面板背景状态提示
-function updateThemePreviewMeta(settings, hasValidBg, charInfo) {
+// 刷新内嵌迷你预览标签与设置页面板背景状态
+function updateThemePreviewMeta(settings, hasValidBg, bgInfo) {
     const theme = settings.uiTheme || Constants.UI_THEMES.LIGHT;
     const isGlass = Boolean(settings.panelGlassEnabled);
     const bgMode = settings.panelBgMode || Constants.PANEL_BG_MODES.NONE;
@@ -1980,6 +2086,8 @@ function updateThemePreviewMeta(settings, hasValidBg, charInfo) {
         }
         if (bgMode === Constants.PANEL_BG_MODES.CHARACTER) {
             tags.push(translate('当前角色卡', 'qra_panel_bg_character'));
+        } else if (bgMode === Constants.PANEL_BG_MODES.USER) {
+            tags.push(translate('当前User头像', 'qra_panel_bg_user'));
         } else if (bgMode === Constants.PANEL_BG_MODES.CUSTOM) {
             tags.push(translate('自定义图片', 'qra_panel_bg_custom'));
         }
@@ -2011,34 +2119,8 @@ function updateThemePreviewMeta(settings, hasValidBg, charInfo) {
         }
     }
 
-    // 3. 设置页「菜单面板背景」卡片副标题（动态反映当前背景状态，去除多余灰色横条）
-    const statusEl = document.getElementById(Constants.ID_PANEL_BG_CHAR_HINT);
-    if (statusEl) {
-        if (bgMode === Constants.PANEL_BG_MODES.CHARACTER) {
-            statusEl.removeAttribute('data-i18n');
-            statusEl.classList.add('is-active-status');
-            if (charInfo?.url) {
-                statusEl.textContent = charInfo.name
-                    ? `${translate('当前角色背景', 'qra_panel_bg_char_active')}：${charInfo.name}`
-                    : translate('已自动加载当前角色卡背景', 'qra_panel_bg_char_loaded');
-            } else {
-                statusEl.textContent = translate('当前未进入角色聊天，进入聊天后将自动显示角色卡背景', 'qra_panel_bg_char_empty');
-            }
-        } else if (bgMode === Constants.PANEL_BG_MODES.CUSTOM) {
-            statusEl.removeAttribute('data-i18n');
-            statusEl.classList.add('is-active-status');
-            statusEl.textContent = hasValidBg
-                ? translate('已启用自定义背景图，会应用到所有主题', 'qra_panel_bg_custom_active')
-                : translate('请点击右侧按钮填写自定义图片链接', 'qra_panel_bg_custom_empty');
-        } else {
-            statusEl.setAttribute('data-i18n', 'qra_card_panel_bg_desc');
-            statusEl.classList.remove('is-active-status');
-            statusEl.textContent = translate('可选当前角色卡或自定义图片作为菜单底图', 'qra_card_panel_bg_desc');
-        }
-    }
-
-    // 4. 设置页与首次设置栏背景模式触发器同步
-    updatePanelBgModeTrigger(settings, charInfo);
+    // 3. 设置页与首次设置栏背景模式触发器同步
+    updatePanelBgModeTrigger(settings, bgInfo);
 }
 
 // --- 主题切换水波纹（严格对齐 Context-Using 的 View Transitions：从目标面板左下角扩散到右上角） ---
@@ -2176,14 +2258,16 @@ export function applyThemeStyles() {
     const bgMode = settings.panelBgMode || Constants.PANEL_BG_MODES.NONE;
 
     // 1. 互斥管理 body 主题类名
-    const allThemeClasses = Object.values(Constants.UI_THEMES).filter((t) => t !== 'light' && t !== 'system');
+    const allThemeClasses = Object.values(Constants.UI_THEMES)
+        .filter((t) => t !== 'light' && t !== 'system')
+        .map((t) => `qra-${t}`);
     allThemeClasses.push('qra-theme-system');
     document.body.classList.remove(...allThemeClasses);
 
     if (theme === Constants.UI_THEMES.SYSTEM) {
         document.body.classList.add('qra-theme-system');
     } else if (theme !== Constants.UI_THEMES.LIGHT) {
-        document.body.classList.add(theme);
+        document.body.classList.add(`qra-${theme}`);
     }
 
     // 2. 毛玻璃状态同步到 body、真实菜单与迷你预览
@@ -2191,12 +2275,13 @@ export function applyThemeStyles() {
 
     // 3. 解析菜单面板背景图 URL
     let resolvedUrl = '';
-    const charInfo = bgMode === Constants.PANEL_BG_MODES.CHARACTER
-        ? getCurrentCharacterBackgroundInfo()
-        : { url: '', name: '' };
-
+    let bgInfo = null;
     if (bgMode === Constants.PANEL_BG_MODES.CHARACTER) {
-        resolvedUrl = charInfo.url;
+        bgInfo = getCurrentCharacterBackgroundInfo();
+        resolvedUrl = bgInfo.url;
+    } else if (bgMode === Constants.PANEL_BG_MODES.USER) {
+        bgInfo = getCurrentUserAvatarInfo();
+        resolvedUrl = bgInfo.url;
     } else if (bgMode === Constants.PANEL_BG_MODES.CUSTOM) {
         resolvedUrl = settings.panelBgCustomUrl || '';
     }
@@ -2219,7 +2304,7 @@ export function applyThemeStyles() {
         }
     });
 
-    updateThemePreviewMeta(settings, hasValidBg, charInfo);
+    updateThemePreviewMeta(settings, hasValidBg, bgInfo);
 }
 
 // --- 预览更新辅助函数 ---
@@ -2260,6 +2345,25 @@ export function updateCharacterPreview() {
         el.innerHTML = `<img src="${avatarImg.src}" class="qr-character-preview-avatar"><span class="qr-icon-preview-label" data-i18n="qra_label_preview">预览</span>`;
     } else {
         el.innerHTML = `<span data-i18n="qra_char_no_avatar">无角色头像</span><span class="qr-icon-preview-label" data-i18n="qra_label_preview">预览</span>`;
+    }
+}
+
+export function updateUserPreview() {
+    const el = document.getElementById(`${Constants.ID_PANEL_USER}-preview`);
+    if (!el) return;
+    const { thumbUrl } = getCurrentUserAvatarInfo();
+    const previewLabel = translate('预览', 'qra_label_preview');
+    const noAvatarLabel = translate('无User头像', 'qra_user_no_avatar');
+    if (thumbUrl) {
+        el.innerHTML = `<img src="${escapeUpdateHtml(thumbUrl)}" class="qr-character-preview-avatar qr-user-preview-avatar" alt="user"><span class="qr-icon-preview-label" data-i18n="qra_label_preview">${previewLabel}</span>`;
+        const img = el.querySelector('img');
+        if (img) {
+            img.onerror = () => {
+                el.innerHTML = `<span data-i18n="qra_user_no_avatar">${noAvatarLabel}</span><span class="qr-icon-preview-label" data-i18n="qra_label_preview">${previewLabel}</span>`;
+            };
+        }
+    } else {
+        el.innerHTML = `<span data-i18n="qra_user_no_avatar">${noAvatarLabel}</span><span class="qr-icon-preview-label" data-i18n="qra_label_preview">${previewLabel}</span>`;
     }
 }
 
@@ -2475,6 +2579,7 @@ function createHelpModalHtml() {
                 <div class="qr-toc-item sub" data-target="help-sort" data-i18n="qra_help_toc_sort">菜单按钮排序</div>
                 <div class="qr-toc-item sub" data-target="help-shortcut" data-i18n="qra_help_toc_shortcut">电脑快捷键</div>
                 <div class="qr-toc-item sub" data-target="help-others" data-i18n="qra_help_toc_others">其他功能</div>
+                <div class="qr-toc-item sub" data-target="help-thirdparty-api" data-i18n="qra_help_toc_thirdparty_api">第三方插件 API</div>
                 <div class="qr-toc-item sub" data-target="help-compat" data-i18n="qra_help_toc_compat">兼容其他插件</div>
                 <div class="qr-toc-item sub" data-target="help-update" data-i18n="qra_help_toc_update">检测更新</div>
             </div>
@@ -3661,11 +3766,14 @@ function createAnnouncementModalHtml() {
 }
 
 export function showAnnouncementModalIfNeeded() {
+    const announcementId = Constants.ANNOUNCEMENT_ID;
+    if (!announcementId) return;
+
     const settings = window.SillyTavern.getContext().extensionSettings[Constants.EXTENSION_NAME];
-    const ANNOUNCEMENT_KEY = 'announcement_read_20260428';
+    const ANNOUNCEMENT_KEY = `announcement_read_${announcementId}`;
 
     // 如果已经阅读过了，直接跳过
-    if (settings[ANNOUNCEMENT_KEY]) return;
+    if (!settings || settings[ANNOUNCEMENT_KEY]) return;
 
     const overlay = document.getElementById(Constants.ID_MODAL_OVERLAY);
     if (!overlay) return;
@@ -3724,7 +3832,7 @@ function createSettingHelpModalHtml(helpKey) {
         titleI18n = 'qra_card_panel_bg_title';
         defaultTitle = '菜单面板背景';
         contentI18n = 'qra_setting_help_panel_bg';
-        defaultContent = '允许为菜单面板本体叠加底图，提供三种模式：\n\n1. 不设置背景图：仅显示所选 UI 主题配色与纹理。\n2. 当前角色卡作为背景图：自动读取当前聊天角色的高清头像作为菜单底图，切换角色时自动更新。\n3. 上传自定义图片（图床链接）：点击后在弹窗中粘贴图片直链，或快捷选用在「按钮图标」页面保存过的自定义图标。\n\n搭配「菜单毛玻璃效果」开启时，底图会柔焦雾化并与主题色调自然融合，兼顾美观与按钮文字可读性。';
+        defaultContent = '允许为菜单面板本体叠加底图，提供四种模式：\n\n1. 不设置背景图（纯色背景）：仅显示所选 UI 主题配色与纹理。\n2. 当前角色卡作为背景图：自动读取当前聊天角色的高清头像作为菜单底图，切换角色时自动更新。\n3. 当前User头像作为背景图：自动读取当前用户（Persona）的高清头像作为菜单底图，切换 Persona 时自动更新。\n4. 上传自定义图片（图床链接）：点击后在弹窗中粘贴图片直链，或快捷选用在「按钮图标」页面保存过的自定义图标。\n\n搭配「菜单毛玻璃效果」开启时，底图会柔焦雾化并与主题色调自然融合，兼顾美观与按钮文字可读性。';
     } else if (helpKey === 'sort') {
         titleI18n = 'qra_card_sort_title';
         defaultTitle = '菜单按钮排序';

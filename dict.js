@@ -43,12 +43,15 @@ export const dictionaries = {
         'qra_preview_sample_qr_2': 'Inner Thought',
         'qra_preview_sample_qr_3': 'Scene Detail',
         'qra_card_panel_glass_title': 'Menu Frosted Glass',
-        'qra_card_panel_glass_desc': 'Add a translucent frosted glass look to the menu panel across any theme',
+        'qra_card_panel_glass_desc': 'Add a frosted glass style to the menu panel',
         'qra_card_panel_bg_title': 'Menu Panel Background',
-        'qra_card_panel_bg_desc': 'Use the current character card or a custom image as the menu background',
+        'qra_card_panel_bg_heading': 'Set Menu Panel Background',
         'qra_panel_bg_none': 'No Background Image',
+        'qra_panel_bg_none_option': 'No Background Image (Solid Color)',
         'qra_panel_bg_character': 'Current Character Card',
         'qra_panel_bg_character_option': 'Use Current Character Card',
+        'qra_panel_bg_user': 'Current User Avatar',
+        'qra_panel_bg_user_option': 'Use Current User Avatar',
         'qra_panel_bg_custom': 'Custom Image',
         'qra_panel_bg_custom_option': 'Custom Image (Image Host URL)',
         'qra_panel_bg_custom_title': 'Custom Background Image',
@@ -60,11 +63,7 @@ export const dictionaries = {
         'qra_panel_bg_quick_hint': 'Paste an image URL, or quick-pick a saved custom icon',
         'qra_panel_bg_quick_picks_label': 'Quick-pick saved icons',
         'qra_panel_bg_edit_url': 'Edit URL',
-        'qra_panel_bg_custom_active': 'Custom background image active across all themes',
         'qra_panel_bg_custom_empty': 'No image URL set yet; click to enter one',
-        'qra_panel_bg_char_active': 'Active character background',
-        'qra_panel_bg_char_loaded': 'Current character card background loaded',
-        'qra_panel_bg_char_empty': 'No character chat active; loads automatically once you enter a chat',
         'qra_tag_glass': 'Frosted Glass',
         'qra_onboarding_panel_bg': 'Panel BG',
         'qra_btn_exit_preview': 'Exit Preview',
@@ -73,7 +72,7 @@ export const dictionaries = {
         'qra_card_autoshrink_title': 'Auto-Hide Buttons',
         'qra_card_autoshrink_desc': 'Auto-hide the button bar above the chat input',
         'qra_card_backdrop_title': 'Chat Background Blur',
-        'qra_card_backdrop_desc': 'Apply a frosted glass blur to the chat background behind the menu',
+        'qra_card_backdrop_desc': 'Blur the chat background while the menu is open',
         'qra_card_combined_title': 'Merge Quick Replies (QR v2)',
         'qra_card_combined_desc': 'Merge all separate Quick Reply panels into one (Syncs with QR v2)',
         'qra_card_sort_title': 'Button Sorting',
@@ -105,6 +104,7 @@ export const dictionaries = {
         // === 图标设置页 ===
         'qra_icon_source_builtin': 'Built-in Icons',
         'qra_icon_source_character': 'Current Character Card',
+        'qra_icon_source_user': 'Current User Avatar',
         'qra_icon_source_custom': 'Custom Icons',
 
         // 内置图标名称
@@ -130,6 +130,8 @@ export const dictionaries = {
         'qra_char_desc': 'Use the current character\'s avatar as the button icon. Updates automatically when switching chats.',
         'qra_char_no_avatar': 'No Character Avatar',
         'qra_char_avatar_rotation': 'Enable Avatar Rotation Animation',
+        'qra_user_desc': 'Use the current user (Persona) avatar as the button icon. Updates automatically when switching personas.',
+        'qra_user_no_avatar': 'No User Avatar',
 
         'qra_custom_placeholder': '-- Select or Add --',
         'qra_custom_no_icon': 'No Icon',
@@ -204,7 +206,7 @@ export const dictionaries = {
         'qra_setting_help_backdrop': 'When enabled, opening the QR Assistant menu (via the button to the left of the send button) will apply a blur effect to the chat background.\n\nFor example, it\'s like switching apps on a smartphone, where the background becomes blurred. This feature creates a similar frosted glass effect over the chat.\n\nAs a result, it helps reduce visual fatigue (but the chat background blur effect has a slight delay).',
         'qra_setting_help_combined': 'When enabled, the buttons above the chat input box will stick together in a single row, rather than displaying on separate lines for each script/QR set.\n\nThis feature is intended to be used alongside the whitelist, as only whitelisted buttons will remain visible above the chat input area.\n\nThis setting is exactly the same as the native "Merge Quick Replies" toggle in SillyTavern. You can toggle it from either Quick Reply or QR Assistant, as they sync bidirectionally.\n\nWe duplicated this toggle in QR Assistant simply to make it more convenient to enable or disable.',
         'qra_setting_help_panel_glass': 'When enabled, the QR Assistant menu panel itself adopts a translucent frosted glass surface that stacks cleanly on top of any UI theme.\n\nThis is independent of "Chat Background Blur" (which blurs the chat screen behind the menu). You can enable it standalone or combine it with "Menu Panel Background" for a soft frosted artwork look.',
-        'qra_setting_help_panel_bg': 'Allows layering a background image behind the menu panel with three modes:\n\n1. No Background Image: Pure UI theme colors and textures.\n2. Use Current Character Card: Automatically uses the active chat character\'s full-resolution portrait and updates when switching chats.\n3. Custom Image (Image Host URL): Open the dialog and paste a direct image URL, or quick-pick an icon saved on the "Button Icon" tab.\n\nPair with "Menu Frosted Glass" for a dreamy blurred glass look while keeping button labels sharp and legible.',
+        'qra_setting_help_panel_bg': 'Allows layering a background image behind the menu panel with four modes:\n\n1. No Background Image (Solid Color): Pure UI theme colors and textures.\n2. Use Current Character Card: Automatically uses the active chat character\'s full-resolution portrait and updates when switching chats.\n3. Use Current User Avatar: Automatically uses the current user (Persona) full-resolution avatar and updates when switching personas.\n4. Custom Image (Image Host URL): Open the dialog and paste a direct image URL, or quick-pick an icon saved on the "Button Icon" tab.\n\nPair with "Menu Frosted Glass" for a dreamy blurred glass look while keeping button labels sharp and legible.',
 
         // === 帮助弹窗 ===
         'qra_help_title': 'QR Assistant - Help',
@@ -217,6 +219,7 @@ export const dictionaries = {
         'qra_help_toc_sort': 'Button Sorting',
         'qra_help_toc_shortcut': 'Desktop Shortcuts',
         'qra_help_toc_others': 'Other Features',
+        'qra_help_toc_thirdparty_api': 'Third-Party Plugin API',
         'qra_help_toc_compat': 'extension Compatibility',
         'qra_help_toc_update': 'Update Check',
 
@@ -236,12 +239,14 @@ export const dictionaries = {
         // === 首次设置栏 ===
         'qra_onboarding_theme': 'Quick Appearance',
         'qra_onboarding_subtitle': 'Pick a look now; adjust it anytime in settings',
-        'qra_onboarding_icon': 'Set Icon',
+        'qra_onboarding_icon': 'Button Icon',
+        'qra_onboarding_icon_tip': 'Switch icon source',
         'qra_onboarding_blur': 'Chat Blur',
         'qra_onboarding_done': 'Done',
         'qra_onboarding_complete_title': 'Setup Complete',
         'qra_onboarding_done_toast': 'You can adjust this later in Extensions → QR Assistant → UI Theme.',
         'qra_onboarding_char_card': 'Character Card',
+        'qra_onboarding_user_avatar': 'Current User Avatar',
         'qra_onboarding_builtin': 'Built-in Icons',
         'qra_onboarding_custom': 'Custom Icons',
         'qra_onboarding_custom_guide_title': 'Add Custom Icon',
@@ -317,12 +322,15 @@ export const dictionaries = {
         'qra_preview_sample_qr_2': '內心獨白',
         'qra_preview_sample_qr_3': '場景描寫',
         'qra_card_panel_glass_title': '選單毛玻璃效果',
-        'qra_card_panel_glass_desc': '為選單本體疊加通透毛玻璃質感，可自由搭配所有主題與背景圖',
+        'qra_card_panel_glass_desc': '為選單面板增加毛玻璃樣式',
         'qra_card_panel_bg_title': '選單面板背景',
-        'qra_card_panel_bg_desc': '可選目前角色卡或自訂圖片作為選單底圖',
+        'qra_card_panel_bg_heading': '設定選單面板背景',
         'qra_panel_bg_none': '不設定背景圖',
+        'qra_panel_bg_none_option': '不設定背景圖（純色背景）',
         'qra_panel_bg_character': '目前角色卡',
         'qra_panel_bg_character_option': '目前角色卡作為背景圖',
+        'qra_panel_bg_user': '目前User頭像',
+        'qra_panel_bg_user_option': '目前User頭像作為背景圖',
         'qra_panel_bg_custom': '自訂圖片',
         'qra_panel_bg_custom_option': '上傳自訂圖片（圖床連結）',
         'qra_panel_bg_custom_title': '自訂背景圖片',
@@ -334,11 +342,7 @@ export const dictionaries = {
         'qra_panel_bg_quick_hint': '支援貼上圖床連結，或快捷選用已儲存的自訂圖示',
         'qra_panel_bg_quick_picks_label': '快捷選用已儲存圖示',
         'qra_panel_bg_edit_url': '修改連結',
-        'qra_panel_bg_custom_active': '已啟用自訂背景圖，會套用到所有主題',
         'qra_panel_bg_custom_empty': '尚未設定圖片連結，請點選右側填寫',
-        'qra_panel_bg_char_active': '目前角色背景',
-        'qra_panel_bg_char_loaded': '已自動載入目前角色卡背景',
-        'qra_panel_bg_char_empty': '目前未進入角色聊天，進入聊天後將自動顯示角色卡背景',
         'qra_tag_glass': '毛玻璃',
         'qra_onboarding_panel_bg': '面板背景',
         'qra_btn_exit_preview': '退出預覽',
@@ -347,7 +351,7 @@ export const dictionaries = {
         'qra_card_autoshrink_title': '按鈕自動折疊',
         'qra_card_autoshrink_desc': '自動折疊聊天輸入框上方的按鈕區域',
         'qra_card_backdrop_title': '聊天背景模糊效果',
-        'qra_card_backdrop_desc': '開啟選單時對聊天背景套用毛玻璃模糊遮罩',
+        'qra_card_backdrop_desc': '選單開啟時，聊天背景模糊化',
         'qra_card_combined_title': '合併快速回覆',
         'qra_card_combined_desc': '將所有獨立的快捷回覆面板合併為一個',
         'qra_card_sort_title': '選單按鈕排序',
@@ -379,6 +383,7 @@ export const dictionaries = {
         // === 圖示設定頁 ===
         'qra_icon_source_builtin': '內建圖示',
         'qra_icon_source_character': '目前角色卡',
+        'qra_icon_source_user': '目前User頭像',
         'qra_icon_source_custom': '自訂圖示',
 
         'qra_icon_rocket': '小火箭',
@@ -403,6 +408,8 @@ export const dictionaries = {
         'qra_char_desc': '顯示目前聊天角色的頭像作為按鈕圖示，切換聊天時自動更新',
         'qra_char_no_avatar': '無角色頭像',
         'qra_char_avatar_rotation': '開啟頭像旋轉動畫',
+        'qra_user_desc': '顯示目前使用者（Persona）的頭像作為按鈕圖示，切換 Persona 時自動更新',
+        'qra_user_no_avatar': '無User頭像',
 
         'qra_custom_placeholder': '-- 請選擇或新增 --',
         'qra_custom_no_icon': '無圖示',
@@ -477,7 +484,7 @@ export const dictionaries = {
         'qra_setting_help_backdrop': '啟用該功能後，當每次點選聊天輸入框右邊傳送按鈕左邊的QR助手按鈕打開菜單面板時，聊天背景都會進行模糊處理。\n\n打個比方，這就跟手機切後臺一樣，切後臺時桌面是模糊的。該功能實現的就是這種效果，打開菜單面板時把聊天背景模糊化處理。\n\n因此，該功能有利於減少視覺疲勞（但聊天背景模糊效果有延遲）。',
         'qra_setting_help_combined': '啟用該功能後，將會使聊天輸入框上方的按鈕都緊貼在一塊，而不是每個腳本/QR的內的按鈕都單獨為一行。\n\n該功能也是搭配白名單功能使用的，因為只有移入白名單的按鈕才會保留顯示在聊天輸入框區域上方。\n\n這個功能實際上就是酒館原生的快速回覆中的「合併快速回覆」，是一個開關，作用完全一樣（大家在快速回覆或者QR助手中開啟/禁用該開關都是可以的，這兩個地方是雙向同步更新的）。\n\n在QR助手也重複做這個開關主要是方便大家進行啟用/禁用。',
         'qra_setting_help_panel_glass': '啟用該功能後，QR助手選單面板本體將切換為半透明磨砂毛玻璃質感，可自由疊加到全部 UI 主題之上。\n\n該效果與「聊天背景模糊效果」（對選單背後的整頁聊天背景施加模糊遮罩）相互獨立，可以單獨開啟，也可以與「選單面板背景」搭配呈現柔和的磨砂立繪質感。',
-        'qra_setting_help_panel_bg': '允許為選單面板本體疊加底圖，提供三種模式：\n\n1. 不設定背景圖：僅顯示所選 UI 主題配色與紋理。\n2. 目前角色卡作為背景圖：自動讀取目前聊天角色的高清頭像作為選單底圖，切換角色時自動更新。\n3. 上傳自訂圖片（圖床連結）：點選後在彈窗中貼上圖片直鏈，或快捷選用在「按鈕圖示」頁面儲存過的自訂圖示。\n\n搭配「選單毛玻璃效果」開啟時，底圖會柔焦霧化並與主題色調自然融合，兼顧美觀與按鈕文字可讀性。',
+        'qra_setting_help_panel_bg': '允許為選單面板本體疊加底圖，提供四種模式：\n\n1. 不設定背景圖（純色背景）：僅顯示所選 UI 主題配色與紋理。\n2. 目前角色卡作為背景圖：自動讀取目前聊天角色的高清頭像作為選單底圖，切換角色時自動更新。\n3. 目前User頭像作為背景圖：自動讀取目前使用者（Persona）的高清頭像作為選單底圖，切換 Persona 時自動更新。\n4. 上傳自訂圖片（圖床連結）：點選後在彈窗中貼上圖片直鏈，或快捷選用在「按鈕圖示」頁面儲存過的自訂圖示。\n\n搭配「選單毛玻璃效果」開啟時，底圖會柔焦霧化並與主題色調自然融合，兼顧美觀與按鈕文字可讀性。',
 
         // === 幫助彈窗 ===
         'qra_help_title': 'QR助手 使用說明',
@@ -490,6 +497,7 @@ export const dictionaries = {
         'qra_help_toc_sort': '選單按鈕排序',
         'qra_help_toc_shortcut': '電腦快捷鍵',
         'qra_help_toc_others': '其他功能',
+        'qra_help_toc_thirdparty_api': '第三方外掛 API',
         'qra_help_toc_compat': '相容其他擴充',
         'qra_help_toc_update': '檢測更新',
 
@@ -509,16 +517,18 @@ export const dictionaries = {
         // === 首次設定欄 ===
         'qra_onboarding_theme': '快速外觀設定',
         'qra_onboarding_subtitle': '先選好喜歡的外觀，之後隨時都能在設定中調整',
-        'qra_onboarding_icon': '設定圖示',
+        'qra_onboarding_icon': '按鈕圖示',
+        'qra_onboarding_icon_tip': '切換圖示來源',
         'qra_onboarding_blur': '聊天背景模糊',
         'qra_onboarding_done': '完成設定',
         'qra_onboarding_complete_title': '設定完成',
         'qra_onboarding_done_toast': '後續您可在【酒館拓展頁面--->QR助手--->UI主題】中再次進行調整。',
         'qra_onboarding_char_card': '目前角色卡',
+        'qra_onboarding_user_avatar': '目前User頭像',
         'qra_onboarding_builtin': '內建圖示',
         'qra_onboarding_custom': '自訂圖示',
         'qra_onboarding_custom_guide_title': '新增自訂圖示',
-        'qra_onboarding_custom_guide_text': '請點選酒館頂部選單列的 <i class="fa-solid fa-cubes"></i> 擴充管理圖示，找到 <strong>【QR助手】</strong>，切換到 <strong>"圖示按鈕"</strong> 頁面新增並啟用自訂圖示。',
+        'qra_onboarding_custom_guide_text': '請點選酒館頂部選單列的 <i class="fa-solid fa-cubes"></i> 擴充管理圖示，找到 <strong>【QR助手】</strong>，切換到 <strong>"按鈕圖示"</strong> 頁面新增並啟用自訂圖示。',
         'qra_onboarding_got_it': '知道了',
 
         // 雜項
@@ -591,6 +601,10 @@ export const helpDocs = {
     <ul>
         <li>The extension also supports using the <code>Current Character Card</code> avatar as the button icon. It updates automatically when switching chats.</li>
     </ul>
+    <h4>Current User Avatar</h4>
+    <ul>
+        <li>The extension also supports using the <code>Current User Avatar</code> (Persona) as the button icon. It updates automatically when switching personas.</li>
+    </ul>
     <h4>Other Notes</h4>
     <p>If the SillyTavern theme you are using comes with its own QR Assistant icon, that theme icon will override your current selection. This is expected behavior.</p>
     <p>The QR Assistant icon has the ID <code>quick-reply-rocket-button</code>. Theme designers are more than welcome to replace the QR Assistant icon using this ID!</p>
@@ -598,7 +612,7 @@ export const helpDocs = {
     <h3 id="help-theme">Menu UI Themes</h3>
     <ul>
         <li>Switch to the <code>UI Theme</code> tab to choose from 18 built-in themes (Default & Follow System at the top, followed by Featured Themes and Classic Themes). Switching themes plays a circular water-ripple animation from the bottom-left to the top-right.</li>
-        <li><code>Menu Panel Background</code> sits in the first row of appearance controls, supporting <code>No Background Image</code>, <code>Use Current Character Card</code>, and <code>Custom Image (Image Host URL)</code>. Selecting custom image opens a dedicated URL dialog with a free image host link and saved-icon quick picks.</li>
+        <li><code>Set Menu Panel Background</code> sits in the first row of appearance controls, supporting four modes: <code>No Background Image (Solid Color)</code>, <code>Use Current Character Card</code>, <code>Use Current User Avatar</code>, and <code>Custom Image (Image Host URL)</code>. Selecting custom image opens a dedicated URL dialog with a free image host link and saved-icon quick picks.</li>
         <li>Supports optional <code>Menu Frosted Glass</code> (stackable on any theme) and <code>Chat Background Blur</code>, with an embedded live preview stage and a redesigned first-time quick appearance bar on both desktop and mobile.</li>
     </ul>
 
@@ -699,6 +713,10 @@ window.qrAssistantExtensionApi.push({
     <ul>
         <li>擴充還支援使用<code>目前角色卡</code>的頭像作為按鈕圖示，切換聊天時會自動更新為對應角色的頭像。</li>
     </ul>
+    <h4>目前User頭像</h4>
+    <ul>
+        <li>擴充還支援使用<code>目前User頭像</code>（Persona）作為按鈕圖示，切換 Persona 時會自動更新為對應使用者頭像。</li>
+    </ul>
     <h4>其他說明</h4>
     <p>如果酒館主題UI自帶QR助手圖示，那麼該主題的圖示是會覆蓋掉你目前使用的QR助手按鈕圖示的。這是預期現象。</p>
     <p>QR助手圖示的ID是<code>quick-reply-rocket-button</code>，非常歡迎各位美化老師進行替換QR助手圖示！</p>
@@ -706,7 +724,7 @@ window.qrAssistantExtensionApi.push({
     <h3 id="help-theme">選單UI主題</h3>
     <ul>
         <li>切換到<code>UI主題</code>標籤頁可選擇 18 套內建主題（預設與跟隨酒館置頂，隨後為精選主題與經典主題），切換主題時會播放從左下角向右上角擴散的水波紋動畫。</li>
-        <li><code>選單面板背景</code>位於外觀設定的第一行，支援「不設定背景圖」、「目前角色卡作為背景圖」與「上傳自訂圖片（圖床連結）」三種模式；選擇自訂圖片會彈出連結輸入視窗（內建免費圖床連結，並可快捷選用已儲存的自訂圖示）。</li>
+        <li><code>設定選單面板背景</code>位於外觀設定的第一行，支援「不設定背景圖（純色背景）」、「目前角色卡作為背景圖」、「目前User頭像作為背景圖」與「上傳自訂圖片（圖床連結）」四種模式；選擇自訂圖片會彈出連結輸入視窗（內建免費圖床連結，並可快捷選用已儲存的自訂圖示）。</li>
         <li>下方提供<code>選單毛玻璃效果</code>（可自由疊加到全部主題）與<code>聊天背景模糊效果</code>開關，並支援頁內即時預覽，以及首次開啟選單時的快速外觀設定欄（適配電腦與手機端）。</li>
     </ul>
 
@@ -797,15 +815,19 @@ window.qrAssistantExtensionApi.push({
     <ul>
         <li>默认按钮图标是星月，不过插件还内置了小火箭、六芒星、调色盘等图标可供选择。</li>
     </ul>
-    <h4>自动图标</h4>
+    <h4>自定义图标</h4>
     <ul>
-        <li>除了以上内置的四个图标外，插件还支持<code>自定义图标</code>。</li>
+        <li>除了以上内置图标外，插件还支持<code>自定义图标</code>。</li>
         <li>点击<code>新增图标</code>按钮，然后输入自定义的图标名称和图片的图床链接，即可添加自定义的图标。另外，弹窗内部提供免费图床链接（catbox）。</li>
         <li>点击<code>管理图标</code>按钮，即可修改自定义图标的名称或者删除对应的自定义图标。</li>
     </ul>
     <h4>当前角色卡</h4>
     <ul>
         <li>插件还支持使用<code>当前角色卡</code>的头像作为按钮图标，切换聊天时会自动更新为对应角色的头像。</li>
+    </ul>
+    <h4>当前User头像</h4>
+    <ul>
+        <li>插件还支持使用<code>当前User头像</code>（Persona）作为按钮图标，切换 Persona 时会自动更新为对应用户头像。</li>
     </ul>
     <h4>其他说明</h4>
     <p>如果酒馆主题UI自带QR助手图标，那么该主题的图标是会覆盖掉你当前使用的QR助手按钮图标的。这是预期现象。</p>
@@ -814,7 +836,7 @@ window.qrAssistantExtensionApi.push({
     <h3 id="help-theme">菜单UI主题</h3>
     <ul>
         <li>切换到<code>UI主题</code>标签页可选择 18 套内置主题（默认与跟随酒馆置顶，随后为精选主题与经典主题），切换主题时会播放从左下角向右上角扩散的水波纹动画。</li>
-        <li><code>菜单面板背景</code>位于外观设置的第一行，支持「不设置背景图」、「当前角色卡作为背景图」与「上传自定义图片（图床链接）」三种模式；选择自定义图片会弹出链接输入窗口（内置免费图床链接，并可快捷选用已保存的自定义图标）。</li>
+        <li><code>设置菜单面板背景</code>位于外观设置的第一行，支持「不设置背景图（纯色背景）」、「当前角色卡作为背景图」、「当前User头像作为背景图」与「上传自定义图片（图床链接）」四种模式；选择自定义图片会弹出链接输入窗口（内置免费图床链接，并可快捷选用已保存的自定义图标）。</li>
         <li>下方提供<code>菜单毛玻璃效果</code>（可自由叠加到全部主题）与<code>聊天背景模糊效果</code>开关，并支持页内实时预览，以及首次打开菜单时的快速外观设置栏（适配电脑与手机端）。</li>
     </ul>
 
@@ -878,6 +900,7 @@ window.qrAssistantExtensionApi.push({
 };
 
 // === 更新公告多语言块 ===
+// 当前 constants.ANNOUNCEMENT_ID 为空 → 本块不生效；发布新公告时替换内容并填写 constants.ANNOUNCEMENT_ID
 export const announcementDocs = {
     'en': `
     <h3 style="text-align: center; margin-top: 0;">QR Assistant (2026/4/29)</h3>

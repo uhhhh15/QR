@@ -2,7 +2,7 @@
 import * as Constants from './constants.js';
 import { sharedState } from './state.js';
 import { createMenuElement } from './ui.js';
-import { createSettingsHtml, createModalOverlayHtml, loadAndApplySettings, setupEventListeners, refreshUpdateUI, populateWhitelistManagementUI, updateTabGliderState, updateIconDisplay, updateBuiltinPreview, updateCharacterPreview, openSortModal, showAnnouncementModalIfNeeded, syncCombinedCheckbox, applyThemeStyles, refreshPanelBgQuickPicks } from './settings.js';
+import { createSettingsHtml, createModalOverlayHtml, loadAndApplySettings, setupEventListeners, refreshUpdateUI, populateWhitelistManagementUI, updateTabGliderState, updateIconDisplay, updateBuiltinPreview, updateCharacterPreview, updateUserPreview, openSortModal, showAnnouncementModalIfNeeded, syncCombinedCheckbox, applyThemeStyles, refreshPanelBgQuickPicks } from './settings.js';
 import { applyWhitelistDOMChanges, observeBarMutations } from './whitelist.js';
 import { setupEventListeners as setupMenuEvents, handleQuickReplyClick } from './events.js';
 import { Logger, LogCategory } from './logger.js';
@@ -14,6 +14,7 @@ import { enhanceSettingsSelects, syncSettingsSelects } from './custom-select.js'
 const DEFAULT_SETTINGS = {
     enabled: true,
     firstTimeSetupPending: true, // 标记是否需要显示首次设置栏
+    onboardingHeaderVersion: 0, // 已看过的首次设置栏版本；0 = 从未看过
     iconType: Constants.ICON_TYPES.STAR,
     customIconUrl: '',
     faIconCode: '',
@@ -22,7 +23,7 @@ const DEFAULT_SETTINGS = {
     autoShrinkEnabled: false,
     uiTheme: Constants.UI_THEMES.LIGHT,
     panelGlassEnabled: false, // 菜单面板本体毛玻璃效果（可叠加到所有主题）
-    panelBgMode: Constants.PANEL_BG_MODES.NONE, // 菜单面板背景图模式: none | character | custom
+    panelBgMode: Constants.PANEL_BG_MODES.NONE, // 菜单面板背景图模式: none | character | user | custom
     panelBgCustomUrl: '', // 菜单面板自定义背景图 URL
     enableBackdrop: false,
     migrated_from_v1: false, // 迁移状态标记
@@ -567,6 +568,12 @@ function performInitialization() {
                 if (settings && settings.iconType && typeof updateBuiltinPreview === 'function') {
                     updateBuiltinPreview(settings.iconType);
                 }
+                if (typeof updateCharacterPreview === 'function') {
+                    updateCharacterPreview();
+                }
+                if (typeof updateUserPreview === 'function') {
+                    updateUserPreview();
+                }
                 // 刷新面板外观与角色卡背景预览状态
                 if (typeof applyThemeStyles === 'function') {
                     applyThemeStyles();
@@ -586,11 +593,18 @@ function handleChatLoaded() {
         }
         // 切换聊天时刷新角色卡图标
         updateIconDisplay();
-        // 切换聊天时刷新角色卡预览
+        // 切换聊天时刷新角色卡预览与User头像预览
         updateCharacterPreview();
+        updateUserPreview();
         // 切换聊天时刷新菜单面板背景（当前角色卡模式）与迷你预览
         applyThemeStyles();
     }, 500);
+}
+
+function handlePersonaChanged() {
+    updateIconDisplay();
+    updateUserPreview();
+    applyThemeStyles();
 }
 
 function getOrCreateSettingsHost() {
@@ -648,6 +662,9 @@ function getOrCreateSettingsHost() {
                 context.eventSource.once(context.eventTypes.APP_READY, performInitialization);
                 if (context.eventTypes.CHAT_CHANGED) {
                     context.eventSource.on(context.eventTypes.CHAT_CHANGED, handleChatLoaded);
+                }
+                if (context.eventTypes.PERSONA_CHANGED) {
+                    context.eventSource.on(context.eventTypes.PERSONA_CHANGED, handlePersonaChanged);
                 }
             } else {
                 setTimeout(waitForSillyTavernContext, 150);
