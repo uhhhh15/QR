@@ -78,7 +78,7 @@ body.qra-enabled #qr--bar .qrq-mixed-content > :not(.qrq-whitelisted-original) {
 }
 
 /* ===========================================================
-   2.5. 遮罩层样式（两阶段显隐：首帧先出菜单，下一帧激活模糊）
+   2.5. 遮罩层样式（同帧直出：与菜单面板在同一合成帧同步呈现）
    =========================================================== */
 #quick-reply-backdrop {
     position: fixed;
@@ -88,22 +88,13 @@ body.qra-enabled #qr--bar .qrq-mixed-content > :not(.qrq-whitelisted-original) {
     height: 100vh;
     z-index: 9998; /* 比菜单 (9999) 低一层 */
     background-color: rgba(0, 0, 0, 0.3);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
     display: none;
-    opacity: 0;
-    transition: opacity 0.16s ease;
 }
 
 #quick-reply-backdrop.visible {
     display: block;
-    opacity: 0;
-}
-
-#quick-reply-backdrop.visible.qr-backdrop-blurred {
     backdrop-filter: blur(4px);
     -webkit-backdrop-filter: blur(4px);
-    opacity: 1;
 }
 
 /* ===========================================================

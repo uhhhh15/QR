@@ -3841,7 +3841,7 @@ function createSettingHelpModalHtml(helpKey) {
         titleI18n = 'qra_card_backdrop_title';
         defaultTitle = '聊天背景模糊效果';
         contentI18n = 'qra_setting_help_backdrop';
-        defaultContent = '启用该功能后，当每次点击聊天输入框右边发送按钮左边的QR助手按钮打开菜单面板时，聊天背景都会进行模糊处理。\n\n打个比方，这就跟手机切后台一样，切后台时桌面是模糊的。该功能实现的就是这种效果，打开菜单面板时把聊天背景模糊化处理。\n\n因此，该功能有利于减少视觉疲劳（但聊天背景模糊效果有延迟）。';
+        defaultContent = '启用该功能后，当每次点击聊天输入框右边发送按钮左边的QR助手按钮打开菜单面板时，聊天背景都会进行模糊处理。\n\n打个比方，这就跟手机切后台一样，切后台时桌面是模糊的。该功能实现的就是这种效果，打开菜单面板时把聊天背景模糊化处理。\n\n因此，该功能有利于减少视觉疲劳。';
     } else if (helpKey === 'combined') {
         titleI18n = 'qra_card_combined_title';
         defaultTitle = '合并快速回复';

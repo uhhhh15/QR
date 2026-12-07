@@ -77,7 +77,9 @@ export function fetchQuickReplies() {
                                 finalStandardReplies.push({
                                     setName: setLink.set.name,
                                     label,
-                                    message: qr.message,
+                                    // 兼容 TavernSprint 按需加载模式（quickReplyLazy）：未加载正文时同步读取 qr.message 会直接抛错；
+                                    // 且 QR 助手菜单渲染与执行（executeQuickReply）均不依赖该字段，故暂注释保留。
+                                    // message: qr.message,
                                     isStandard: true,
                                     source: 'QuickReplyV2',
                                     scope: scope 
@@ -280,7 +282,14 @@ export function getThirdPartyRegistry() {
 
 export async function triggerQuickReply(setName, label) {
     if (window.quickReplyApi && window.quickReplyApi.settings?.isEnabled !== false) {
-        await window.quickReplyApi.executeQuickReply(setName, label);
+        try {
+            await window.quickReplyApi.executeQuickReply(setName, label);
+        } catch (err) {
+            Logger.error(LogCategory.API, `执行快速回复失败: [${setName}] ${label}`, err);
+            if (window.toastr && err?.name !== 'AbortError') {
+                window.toastr.error(err?.message || '执行快速回复失败', 'QR助手', { escapeHtml: true });
+            }
+        }
     }
 }
 

@@ -316,44 +316,15 @@ export function renderQuickReplies(scriptReplies, standardReplies) {
     populateContainer(rightList, standardReplies, translate('没有可用的快速回复', 'qra_empty_standard'));
 }
 
-let backdropRaf1 = 0;
-let backdropRaf2 = 0;
-
-function cancelBackdropBlurSchedule() {
-    if (backdropRaf1) {
-        cancelAnimationFrame(backdropRaf1);
-        backdropRaf1 = 0;
-    }
-    if (backdropRaf2) {
-        cancelAnimationFrame(backdropRaf2);
-        backdropRaf2 = 0;
-    }
-}
-
-function showBackdropTwoStage(backdrop) {
+function showBackdropImmediate(backdrop) {
     if (!backdrop) return;
-    cancelBackdropBlurSchedule();
-
-    // 第 1 阶段（当前帧）：仅挂载透明无模糊遮罩，不阻塞菜单首帧绘制
-    backdrop.classList.remove('qr-backdrop-blurred');
-    backdrop.classList.add('visible');
-
-    // 第 2 阶段（首帧绘制完成后的下一帧）：再激活全屏模糊并淡入
-    backdropRaf1 = requestAnimationFrame(() => {
-        backdropRaf1 = 0;
-        if (!sharedState.menuVisible) return;
-        backdropRaf2 = requestAnimationFrame(() => {
-            backdropRaf2 = 0;
-            if (!sharedState.menuVisible || !backdrop.classList.contains('visible')) return;
-            backdrop.classList.add('qr-backdrop-blurred');
-        });
-    });
+    // 同时附加 qr-backdrop-blurred 以兼容旧版 style.css 尚未刷新缓存的场景
+    backdrop.classList.add('visible', 'qr-backdrop-blurred');
 }
 
 function hideBackdropImmediate(backdrop) {
-    cancelBackdropBlurSchedule();
     if (!backdrop) return;
-    backdrop.classList.remove('qr-backdrop-blurred', 'visible');
+    backdrop.classList.remove('visible', 'qr-backdrop-blurred');
 }
 
 export function updateMenuVisibilityUI() {
@@ -425,9 +396,9 @@ export function updateMenuVisibilityUI() {
             rocketButton.classList.add('qr-avatar-rotated');
         }
 
-        // 遮罩层：首帧先显示菜单，下一帧再激活背景模糊，避免全屏模糊阻塞首帧响应
+        // 遮罩层：与菜单面板同帧直出，确保背景模糊与菜单同步呈现
         if (settings?.enableBackdrop && backdrop) {
-            showBackdropTwoStage(backdrop);
+            showBackdropImmediate(backdrop);
         } else {
             hideBackdropImmediate(backdrop);
         }
@@ -849,7 +820,7 @@ function renderOnboardingHeader(menuContainer, settings) {
         // 实时控制 backdrop 显隐
         const backdrop = sharedState.domElements.backdrop;
         if (backdrop) {
-            if (settings.enableBackdrop) showBackdropTwoStage(backdrop);
+            if (settings.enableBackdrop) showBackdropImmediate(backdrop);
             else hideBackdropImmediate(backdrop);
         }
         syncAppearanceControls('onboarding');
