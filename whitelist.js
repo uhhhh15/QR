@@ -355,6 +355,13 @@ function filterMenuItems(whitelist) {
             btn.style.setProperty('display', 'flex', 'important');
         }
     });
+
+    // 若某分组容器内全部按钮被白名单隐藏，则同步隐藏外层 .qr-action-group 容器
+    document.querySelectorAll('#qr-assistant .qr-action-group').forEach(group => {
+        const hasVisibleBtn = Array.from(group.querySelectorAll(`.${Constants.CLASS_ACTION_ITEM}`))
+            .some(b => b.style.display !== 'none');
+        group.style.setProperty('display', hasVisibleBtn ? 'flex' : 'none', 'important');
+    });
 }
 
 // 简单的防抖观察者

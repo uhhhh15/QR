@@ -295,13 +295,18 @@ function selectOption(instance, index) {
     const previousIndex = instance.select.selectedIndex;
     if (previousIndex !== index) {
         instance.select.selectedIndex = index;
-        instance.select.dispatchEvent(new Event('input', { bubbles: true }));
-        instance.select.dispatchEvent(new Event('change', { bubbles: true }));
     }
 
+    // 先同步显示文本并关闭下拉浮层，再派发 change，
+    // 避免主题切换使用 View Transitions 时将未收起的下拉框拍进旧快照形成残影。
     syncInstance(instance, false);
     if (wasOpen) {
         closeInstance(instance, true);
+    }
+
+    if (previousIndex !== index) {
+        instance.select.dispatchEvent(new Event('input', { bubbles: true }));
+        instance.select.dispatchEvent(new Event('change', { bubbles: true }));
     }
 }
 
@@ -865,5 +870,20 @@ export function enhanceSettingsSelects(root) {
 export function syncSettingsSelects() {
     Array.from(instances.values()).forEach((instance) => {
         syncInstance(instance, false);
+    });
+}
+
+export function closeAllSettingsSelects() {
+    if (openInstance) {
+        closeInstance(openInstance, false);
+    }
+}
+
+export function destroySettingsSelects(root) {
+    if (!root) return;
+    const selects = root.querySelectorAll?.('select') || [];
+    selects.forEach((select) => {
+        const instance = instances.get(select);
+        if (instance) destroyInstance(instance);
     });
 }

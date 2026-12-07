@@ -17,6 +17,10 @@ export function handleRocketButtonClick() {
 
 export function handleOutsideClick(event) {
     const { menu, rocketButton } = sharedState.domElements;
+    // 点击挂载到 body/html 的下拉菜单或模态弹窗时不关闭主菜单
+    if (event.target?.closest?.('.qr-ob-icon-menu, .qr-custom-select-menu, .qr-panel-bg-menu, .qr-panel-bg-modal-overlay, #qr-assistant-modal-overlay')) {
+        return;
+    }
     // 点击菜单外部关闭
     if (sharedState.menuVisible && menu && !menu.contains(event.target) && !rocketButton.contains(event.target)) {
         setMenuVisible(false);
@@ -221,12 +225,14 @@ export function setupEventListeners() {
     const btn = sharedState.domElements.rocketButton;
     if (btn) btn.addEventListener('click', handleRocketButtonClick);
     document.addEventListener('click', handleOutsideClick, true);
-    // ESC 键关闭菜单
+    // ESC 键关闭菜单（若自定义图片弹窗或下拉框处于打开态，优先交由其自身处理）
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && sharedState.menuVisible) {
-            setMenuVisible(false);
-            updateMenuVisibilityUI();
+        if (e.key !== 'Escape' || !sharedState.menuVisible) return;
+        if (document.querySelector('.qr-panel-bg-modal-overlay.visible, .qr-custom-select-menu.is-open, .qr-panel-bg-menu.open, .qr-ob-icon-menu.open')) {
+            return;
         }
+        setMenuVisible(false);
+        updateMenuVisibilityUI();
     });
     setupDoubleCtrlShortcut();
     // 设置面板监听在 settings.js 中处理

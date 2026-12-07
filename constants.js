@@ -31,6 +31,25 @@ export const ID_ICON_TYPE_DROPDOWN = `${EXTENSION_NAME}-icon-type`;
 // UI 主题下拉菜单 ID
 export const ID_UI_THEME_DROPDOWN = `${EXTENSION_NAME}-ui-theme`;
 
+// 菜单外观：毛玻璃、面板背景与内嵌预览相关 ID
+export const ID_PANEL_GLASS_CHECKBOX = `${EXTENSION_NAME}-panel-glass-enabled`;
+export const ID_PANEL_BG_MODE_SELECT = `${EXTENSION_NAME}-panel-bg-mode`;
+export const ID_PANEL_BG_MODE_TRIGGER = `${EXTENSION_NAME}-panel-bg-mode-trigger`;
+export const ID_PANEL_BG_MODE_MENU = `${EXTENSION_NAME}-panel-bg-mode-menu`;
+export const ID_PANEL_BG_MODAL = `${EXTENSION_NAME}-panel-bg-modal`;
+export const ID_PANEL_BG_MODAL_INPUT = `${EXTENSION_NAME}-panel-bg-modal-input`;
+export const ID_PANEL_BG_MODAL_PICKS = `${EXTENSION_NAME}-panel-bg-modal-picks`;
+export const ID_PANEL_BG_CUSTOM_WRAPPER = `${EXTENSION_NAME}-panel-bg-custom-wrapper`;
+export const ID_PANEL_BG_CUSTOM_THUMB = `${EXTENSION_NAME}-panel-bg-custom-thumb`;
+export const ID_PANEL_BG_CUSTOM_LABEL = `${EXTENSION_NAME}-panel-bg-custom-label`;
+export const ID_PANEL_BG_EDIT_BTN = `${EXTENSION_NAME}-panel-bg-edit-btn`;
+export const ID_PANEL_BG_CUSTOM_URL = `${EXTENSION_NAME}-panel-bg-custom-url`;
+export const ID_PANEL_BG_CUSTOM_CLEAR = `${EXTENSION_NAME}-panel-bg-custom-clear`;
+export const ID_PANEL_BG_QUICK_PICKS = `${EXTENSION_NAME}-panel-bg-quick-picks`;
+export const ID_PANEL_BG_CHAR_HINT = `${EXTENSION_NAME}-panel-bg-char-hint`;
+export const ID_THEME_PREVIEW_STAGE = `${EXTENSION_NAME}-theme-preview-stage`;
+export const ID_THEME_PREVIEW_MENU = `${EXTENSION_NAME}-theme-preview-menu`;
+
 // --- 图标设置新界面 ID ---
     // 布局容器
     export const ID_ICON_SETTINGS_LAYOUT = `${EXTENSION_NAME}-icon-layout`;
@@ -126,10 +145,12 @@ export const ICON_CLASS_MAP = {
 export const ID_SETTINGS_TAB_BAR = `${EXTENSION_NAME}-settings-tab-bar`;
 export const ID_TAB_MAIN = `${EXTENSION_NAME}-tab-main`;
 export const ID_TAB_WHITELIST = `${EXTENSION_NAME}-tab-whitelist`;
+export const ID_TAB_THEME = `${EXTENSION_NAME}-tab-theme`;
 export const ID_TAB_ICON = `${EXTENSION_NAME}-tab-icon`;
 
 export const ID_PAGE_MAIN = `${EXTENSION_NAME}-page-main`;
 export const ID_PAGE_WHITELIST = `${EXTENSION_NAME}-page-whitelist`;
+export const ID_PAGE_THEME = `${EXTENSION_NAME}-page-theme`;
 export const ID_PAGE_ICON = `${EXTENSION_NAME}-page-icon`;
 
 // 新增：主页面的帮助按钮 ID
@@ -161,6 +182,12 @@ export const ID_BTN_CLEAR_LOG = `${EXTENSION_NAME}-btn-clear-log`;
 export const ID_ONBOARDING_HEADER = `${EXTENSION_NAME}-onboarding-header`;
 export const ID_ONBOARDING_THEME_SELECT = `${EXTENSION_NAME}-onboarding-theme`;
 export const ID_ONBOARDING_BLUR_CHECK = `${EXTENSION_NAME}-onboarding-blur`;
+export const ID_ONBOARDING_GLASS_CHECK = `${EXTENSION_NAME}-onboarding-glass`;
+export const ID_ONBOARDING_PANEL_BG_BTN = `${EXTENSION_NAME}-onboarding-panel-bg`;
+export const ID_ONBOARDING_PANEL_BG_MENU = `${EXTENSION_NAME}-onboarding-panel-bg-menu`;
+export const ID_ONBOARDING_PANEL_BG_CUSTOM_ROW = `${EXTENSION_NAME}-onboarding-panel-bg-custom-row`;
+export const ID_ONBOARDING_PANEL_BG_URL = `${EXTENSION_NAME}-onboarding-panel-bg-url`;
+export const ID_ONBOARDING_PANEL_BG_PICKS = `${EXTENSION_NAME}-onboarding-panel-bg-picks`;
 export const ID_ONBOARDING_BTN_DONE = `${EXTENSION_NAME}-onboarding-done`;
 export const ID_ONBOARDING_ICON_SOURCE = `${EXTENSION_NAME}-onboarding-icon-source`;
 export const ID_ONBOARDING_ICON_MENU = `${EXTENSION_NAME}-onboarding-icon-menu`;
@@ -169,10 +196,17 @@ export const ID_ONBOARDING_ICON_MENU = `${EXTENSION_NAME}-onboarding-icon-menu`;
 export const ID_WHITELIST_HELP_BOX = `${EXTENSION_NAME}-whitelist-help-box`;
 export const ID_BTN_DISMISS_WHITELIST_HELP = `${EXTENSION_NAME}-btn-dismiss-whitelist-help`;
 
+// --- 菜单面板背景模式常量 ---
+export const PANEL_BG_MODES = {
+    NONE: 'none',
+    CHARACTER: 'character',
+    CUSTOM: 'custom'
+};
+
 // --- UI 主题常量 ---
 export const UI_THEMES = {
-    LIGHT: 'light',         // 默认 (对应 Ceramic 或 Paper 风格)
-    SYSTEM: 'system',       // 跟随酒馆
+    LIGHT: 'light',               // 默认 (对应 Ceramic 或 Paper 风格)
+    SYSTEM: 'system',             // 跟随酒馆
     PAPER: 'theme-paper',
     AURORA: 'theme-aurora',
     SMOKED: 'theme-smoked',
@@ -180,10 +214,57 @@ export const UI_THEMES = {
     LAVENDER: 'theme-lavender',
     FOREST: 'theme-forest',
     DARK: 'theme-dark',
-    CUTE: 'theme-cute',         // 少女风
+    CUTE: 'theme-cute',           // 少女风
     CLASSICAL: 'theme-classical', // 古典风
-    LETTER: 'theme-letter'      // 日系信笺（暖纸贴纸风）
+    LETTER: 'theme-letter',       // 日系信笺（暖纸贴纸风）
+    SUNSET: 'theme-sunset',       // 落日橘海
+    MIDNIGHT: 'theme-midnight',   // 午夜星穹
+    CELADON: 'theme-celadon',     // 清茶青瓷
+    OBSIDIAN_GOLD: 'theme-obsidian-gold', // 黑金轻奢
+    SEASALT: 'theme-seasalt',     // 薄荷海盐
+    VELVET_ROSE: 'theme-velvet-rose'      // 玫瑰丝绒
 };
+
+// 统一主题目录（供设置面板与首次设置栏共享，确保选项顺序和名称一致）
+// 顺序：默认 & 跟随酒馆置顶 -> 精选主题（含日系信笺） -> 经典主题
+export const UI_THEME_GROUPS = [
+    {
+        groupKey: null,
+        defaultLabel: '',
+        themes: [
+            { value: UI_THEMES.LIGHT, i18nKey: 'qra_theme_default', defaultLabel: '默认' },
+            { value: UI_THEMES.SYSTEM, i18nKey: 'qra_theme_system', defaultLabel: '跟随酒馆' }
+        ]
+    },
+    {
+        groupKey: 'qra_theme_group_featured',
+        defaultLabel: '精选主题',
+        themes: [
+            { value: UI_THEMES.LETTER, i18nKey: 'qra_theme_letter', defaultLabel: '日系信笺' },
+            { value: UI_THEMES.SUNSET, i18nKey: 'qra_theme_sunset', defaultLabel: '落日橘海' },
+            { value: UI_THEMES.MIDNIGHT, i18nKey: 'qra_theme_midnight', defaultLabel: '午夜星穹' },
+            { value: UI_THEMES.CELADON, i18nKey: 'qra_theme_celadon', defaultLabel: '清茶青瓷' },
+            { value: UI_THEMES.OBSIDIAN_GOLD, i18nKey: 'qra_theme_obsidian_gold', defaultLabel: '黑金轻奢' },
+            { value: UI_THEMES.SEASALT, i18nKey: 'qra_theme_seasalt', defaultLabel: '薄荷海盐' },
+            { value: UI_THEMES.VELVET_ROSE, i18nKey: 'qra_theme_velvet_rose', defaultLabel: '玫瑰丝绒' }
+        ]
+    },
+    {
+        groupKey: 'qra_theme_group_classic',
+        defaultLabel: '经典主题',
+        themes: [
+            { value: UI_THEMES.CUTE, i18nKey: 'qra_theme_sakura', defaultLabel: '樱花' },
+            { value: UI_THEMES.CLASSICAL, i18nKey: 'qra_theme_classical', defaultLabel: '古典' },
+            { value: UI_THEMES.DARK, i18nKey: 'qra_theme_dark', defaultLabel: '暗黑' },
+            { value: UI_THEMES.PAPER, i18nKey: 'qra_theme_paper', defaultLabel: '和纸' },
+            { value: UI_THEMES.CERAMIC, i18nKey: 'qra_theme_ceramic', defaultLabel: '白瓷' },
+            { value: UI_THEMES.LAVENDER, i18nKey: 'qra_theme_lavender', defaultLabel: '薰衣草' },
+            { value: UI_THEMES.SMOKED, i18nKey: 'qra_theme_smoked', defaultLabel: '烟熏' },
+            { value: UI_THEMES.AURORA, i18nKey: 'qra_theme_aurora', defaultLabel: '极光' },
+            { value: UI_THEMES.FOREST, i18nKey: 'qra_theme_forest', defaultLabel: '迷雾森林' }
+        ]
+    }
+];
 
 // --- 排序管理弹窗 ID ---
 export const ID_MODAL_SORT = `${EXTENSION_NAME}-modal-sort`;

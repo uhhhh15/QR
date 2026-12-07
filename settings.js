@@ -245,6 +245,85 @@ export function updateIconDisplay() {
     }
 }
 
+// 构造统一 UI 主题 <option>/<optgroup> HTML（供设置面板与首次设置栏共享）
+export function buildThemeOptionsHtml(selectedTheme = Constants.UI_THEMES.LIGHT, { useDataI18n = false } = {}) {
+    return Constants.UI_THEME_GROUPS.map((group) => {
+        const options = group.themes.map((t) => {
+            const selectedAttr = !useDataI18n && selectedTheme === t.value ? ' selected' : '';
+            const label = useDataI18n ? t.defaultLabel : translate(t.defaultLabel, t.i18nKey);
+            const i18nAttr = useDataI18n ? ` data-i18n="${t.i18nKey}"` : '';
+            return `<option value="${t.value}"${i18nAttr}${selectedAttr}>${label}</option>`;
+        }).join('');
+
+        // 顶置项（默认、跟随酒馆）直接输出为顶层 <option>
+        if (!group.groupKey) {
+            return options;
+        }
+
+        const groupLabel = useDataI18n
+            ? group.defaultLabel
+            : translate(group.defaultLabel, group.groupKey);
+        const groupI18nAttr = useDataI18n ? ` data-i18n="[label]${group.groupKey}"` : '';
+        return `<optgroup label="${groupLabel}"${groupI18nAttr}>${options}</optgroup>`;
+    }).join('');
+}
+
+// 获取当前聊天角色卡的高清图片路径与名称（用于菜单面板背景与实时预览）
+export function getCurrentCharacterBackgroundInfo() {
+    const context = window.SillyTavern?.getContext?.();
+    if (context && context.characterId !== undefined && context.characterId !== null && Array.isArray(context.characters)) {
+        const char = context.characters[context.characterId];
+        if (char?.avatar && char.avatar !== 'none') {
+            return {
+                url: `/characters/${encodeURIComponent(char.avatar)}`,
+                name: char.name || ''
+            };
+        }
+    }
+
+    if (context?.groupId && Array.isArray(context.groups)) {
+        const group = context.groups.find((g) => String(g.id) === String(context.groupId));
+        if (group?.avatar_url && group.avatar_url !== 'none') {
+            return { url: group.avatar_url, name: group.name || '' };
+        }
+        const firstMemberAvatar = Array.isArray(group?.members) ? group.members[0] : null;
+        if (firstMemberAvatar) {
+            return {
+                url: `/characters/${encodeURIComponent(firstMemberAvatar)}`,
+                name: group.name || ''
+            };
+        }
+    }
+
+    const avatarPreview = document.querySelector('#avatar_load_preview');
+    if (avatarPreview?.src && !avatarPreview.src.endsWith('/img/ai4.png')) {
+        return { url: avatarPreview.src, name: '' };
+    }
+
+    return { url: '', name: '' };
+}
+
+// 校验并安全转义背景图 URL，防止注入破坏 CSS 变量
+export function formatSafeCssImageUrl(rawUrl) {
+    if (typeof rawUrl !== 'string') return '';
+    const trimmed = rawUrl.trim();
+    if (!trimmed || /[\r\n<>]/.test(trimmed)) return '';
+
+    const allowedProtocol = /^(https?:\/\/|\/|\.\/|characters\/|data:image\/|blob:)/i.test(trimmed);
+    if (!allowedProtocol) return '';
+
+    const escaped = trimmed.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    return `url("${escaped}")`;
+}
+
+function getThemeDisplayLabel(themeValue) {
+    for (const group of Constants.UI_THEME_GROUPS) {
+        const match = group.themes.find((t) => t.value === themeValue);
+        if (match) return translate(match.defaultLabel, match.i18nKey);
+    }
+    return translate('默认', 'qra_theme_default');
+}
+
 // 设置面板 HTML
 export function createSettingsHtml() {
     return `
@@ -270,6 +349,9 @@ export function createSettingsHtml() {
                     <div class="qr-settings-tab-item" data-tab="${Constants.ID_PAGE_WHITELIST}" id="${Constants.ID_TAB_WHITELIST}">
                         <i class="fa-solid fa-list-check"></i> <span data-i18n="qra_tab_whitelist">白名单</span>
                     </div>
+                    <div class="qr-settings-tab-item" data-tab="${Constants.ID_PAGE_THEME}" id="${Constants.ID_TAB_THEME}">
+                        <i class="fa-solid fa-palette"></i> <span data-i18n="qra_tab_theme">UI主题</span>
+                    </div>
                     <div class="qr-settings-tab-item" data-tab="${Constants.ID_PAGE_ICON}" id="${Constants.ID_TAB_ICON}">
                         <i class="fa-solid fa-icons"></i> <span data-i18n="qra_tab_icon">按钮图标</span>
                     </div>
@@ -290,26 +372,7 @@ export function createSettingsHtml() {
                         </select>
                     </div>
 
-                    <!-- UI 主题设置 -->
-                    <div class="flex-container flexGap5" style="margin-top: 10px; align-items: center;">
-                        <label style="font-weight:bold; min-width: 70px;" data-i18n="qra_label_ui_theme">UI 主题:</label>
-                        <select id="${Constants.ID_UI_THEME_DROPDOWN}" class="text_pole" style="flex:1;">
-                            <option value="${Constants.UI_THEMES.LIGHT}" data-i18n="qra_theme_default">默认</option>
-                            <option value="${Constants.UI_THEMES.LETTER}" data-i18n="qra_theme_letter">日系信笺</option>
-                            <option value="${Constants.UI_THEMES.SYSTEM}" data-i18n="qra_theme_system">跟随酒馆</option>
-                            <option value="${Constants.UI_THEMES.CUTE}" data-i18n="qra_theme_sakura">樱花</option>
-                            <option value="${Constants.UI_THEMES.CLASSICAL}" data-i18n="qra_theme_classical">古典</option>
-                            <option value="${Constants.UI_THEMES.DARK}" data-i18n="qra_theme_dark">暗黑</option>
-                            <option value="${Constants.UI_THEMES.PAPER}" data-i18n="qra_theme_paper">和纸</option>
-                            <option value="${Constants.UI_THEMES.CERAMIC}" data-i18n="qra_theme_ceramic">白瓷</option>
-                            <option value="${Constants.UI_THEMES.LAVENDER}" data-i18n="qra_theme_lavender">薰衣草</option>
-                            <option value="${Constants.UI_THEMES.SMOKED}" data-i18n="qra_theme_smoked">烟熏</option>
-                            <option value="${Constants.UI_THEMES.AURORA}" data-i18n="qra_theme_aurora">极光</option>
-                            <option value="${Constants.UI_THEMES.FOREST}" data-i18n="qra_theme_forest">迷雾森林</option>
-                        </select>
-                    </div>
-
-                    <div style="margin-top: 15px; display: flex; flex-direction: column; gap: 2px;">
+                    <div style="margin-top: 12px; display: flex; flex-direction: column; gap: 2px;">
 
                         <!-- 自动伸缩卡片 -->
                         <div class="qr-setting-card">
@@ -322,21 +385,6 @@ export function createSettingsHtml() {
                             </div>
                             <label class="qr-toggle">
                                 <input type="checkbox" id="${Constants.ID_AUTO_SHRINK_CHECKBOX}">
-                                <span class="qr-slider"></span>
-                            </label>
-                        </div>
-
-                        <!-- 背景模糊卡片 -->
-                        <div class="qr-setting-card">
-                            <div class="qr-setting-text">
-                                <h3 style="display: flex; align-items: center; gap: 5px;">
-                                    <span data-i18n="qra_card_backdrop_title">背景模糊效果</span>
-                                    <i class="fa-solid fa-circle-question qr-setting-help-icon" data-help="backdrop" style="cursor: pointer; color: #999; font-size: 14px;" data-i18n="[title]qra_help_tooltip" title="查看详细说明"></i>
-                                </h3>
-                                <p data-i18n="qra_card_backdrop_desc">打开菜单时对背景应用毛玻璃模糊遮罩</p>
-                            </div>
-                            <label class="qr-toggle">
-                                <input type="checkbox" id="${Constants.ID_BACKDROP_ENABLED_CHECKBOX}">
                                 <span class="qr-slider"></span>
                             </label>
                         </div>
@@ -426,7 +474,149 @@ export function createSettingsHtml() {
                     </div>
                 </div>
 
-                <!-- 3. 图标设置页面 -->
+                <!-- 3. UI 主题页面 -->
+                <div id="${Constants.ID_PAGE_THEME}" class="qr-settings-page">
+                    <!-- 主题选择 + 内嵌实时预览统一舞台卡 -->
+                    <div class="qr-theme-hero-card">
+                        <div class="qr-theme-row">
+                            <label for="${Constants.ID_UI_THEME_DROPDOWN}">
+                                <i class="fa-solid fa-palette qr-theme-row-icon" aria-hidden="true"></i>
+                                <span data-i18n="qra_label_ui_theme">UI 主题</span>
+                            </label>
+                            <select id="${Constants.ID_UI_THEME_DROPDOWN}" class="text_pole" style="flex:1;">
+                                ${buildThemeOptionsHtml(Constants.UI_THEMES.LIGHT, { useDataI18n: true })}
+                            </select>
+                        </div>
+
+                        <!-- 内嵌实时预览框 -->
+                        <div id="${Constants.ID_THEME_PREVIEW_STAGE}" class="qr-theme-preview-stage">
+                            <div class="qr-theme-preview-caption">
+                                <span><i class="fa-solid fa-wand-magic-sparkles"></i> <span data-i18n="qra_preview_live_label">实时预览</span></span>
+                                <div class="qr-theme-preview-tags" id="qr-assistant-preview-tags"></div>
+                            </div>
+                            <div id="${Constants.ID_THEME_PREVIEW_MENU}" class="qr-preview-menu">
+                                <div class="qr-body-container">
+                                    <div class="column column-left">
+                                        <div class="action-list">
+                                            <div class="qr-action-group">
+                                                <button type="button" class="action-item group-start" tabindex="-1"><span data-i18n="qra_preview_sample_script_1">状态栏脚本</span></button>
+                                                <button type="button" class="action-item group-middle" tabindex="-1"><span data-i18n="qra_preview_sample_script_2">记忆总结</span></button>
+                                                <button type="button" class="action-item group-end" tabindex="-1"><span data-i18n="qra_preview_sample_script_3">世界书常用</span></button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="column column-right">
+                                        <div class="action-list">
+                                            <div class="qr-action-group">
+                                                <button type="button" class="action-item group-start" tabindex="-1"><span data-i18n="qra_preview_sample_qr_1">继续剧情</span></button>
+                                                <button type="button" class="action-item group-end" tabindex="-1"><span data-i18n="qra_preview_sample_qr_2">内心独白</span></button>
+                                            </div>
+                                            <button type="button" class="action-item" tabindex="-1"><span data-i18n="qra_preview_sample_qr_3">场景描写</span></button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 外观设置区：第一行为菜单面板背景，下方为毛玻璃与聊天背景模糊 -->
+                    <div class="qr-theme-appearance-section">
+                        <!-- 第一行：菜单面板背景（样式与弹窗对齐 Context-Using） -->
+                        <div class="qr-theme-opt-card qr-panel-bg-card">
+                            <div class="qr-panel-bg-card-top">
+                                <div class="qr-theme-opt-main">
+                                    <span class="qr-theme-opt-icon" aria-hidden="true">
+                                        <i class="fa-solid fa-image"></i>
+                                    </span>
+                                    <div class="qr-setting-text">
+                                        <h3 class="qr-theme-opt-heading">
+                                            <span data-i18n="qra_card_panel_bg_title">菜单面板背景</span>
+                                            <i class="fa-solid fa-circle-question qr-setting-help-icon" data-help="panelBg" data-i18n="[title]qra_help_tooltip" title="查看详细说明"></i>
+                                        </h3>
+                                        <p id="${Constants.ID_PANEL_BG_CHAR_HINT}" class="qr-panel-bg-status" data-i18n="qra_card_panel_bg_desc">可选当前角色卡或自定义图片作为菜单底图</p>
+                                    </div>
+                                </div>
+                                <div class="qr-panel-bg-mode-wrap">
+                                    <button type="button" id="${Constants.ID_PANEL_BG_MODE_TRIGGER}" class="qr-panel-bg-trigger" aria-haspopup="menu" aria-expanded="false" data-i18n="[title]qra_card_panel_bg_title" title="菜单面板背景">
+                                        <span class="qr-panel-bg-trigger-content"></span>
+                                        <i class="fa-solid fa-chevron-down qr-panel-bg-trigger-arrow" aria-hidden="true"></i>
+                                    </button>
+                                    <div id="${Constants.ID_PANEL_BG_MODE_MENU}" class="qr-panel-bg-menu" role="menu" hidden>
+                                        <button type="button" class="qr-panel-bg-menu-item" role="menuitemradio" aria-checked="false" data-bg-mode="${Constants.PANEL_BG_MODES.NONE}">
+                                            <i class="fa-solid fa-image"></i><span data-i18n="qra_panel_bg_none">不设置背景图</span>
+                                        </button>
+                                        <button type="button" class="qr-panel-bg-menu-item" role="menuitemradio" aria-checked="false" data-bg-mode="${Constants.PANEL_BG_MODES.CHARACTER}">
+                                            <i class="fa-solid fa-user"></i><span data-i18n="qra_panel_bg_character_option">当前角色卡作为背景图</span>
+                                        </button>
+                                        <button type="button" class="qr-panel-bg-menu-item" role="menuitemradio" aria-checked="false" data-bg-mode="${Constants.PANEL_BG_MODES.CUSTOM}">
+                                            <i class="fa-solid fa-link"></i><span data-i18n="qra_panel_bg_custom_option">上传自定义图片（图床链接）</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 自定义模式下显示：当前链接摘要 + 修改按钮 + 已保存图标快捷复用 -->
+                            <div id="${Constants.ID_PANEL_BG_CUSTOM_WRAPPER}" class="qr-panel-bg-custom-panel">
+                                <div class="qr-panel-bg-custom-bar">
+                                    <div class="qr-panel-bg-custom-summary">
+                                        <img id="${Constants.ID_PANEL_BG_CUSTOM_THUMB}" class="qr-panel-bg-custom-thumb" alt="" hidden>
+                                        <span id="${Constants.ID_PANEL_BG_CUSTOM_LABEL}" class="qr-panel-bg-custom-label"></span>
+                                    </div>
+                                    <button type="button" id="${Constants.ID_PANEL_BG_EDIT_BTN}" class="qr-panel-bg-edit-btn">
+                                        <i class="fa-solid fa-pen"></i>
+                                        <span data-i18n="qra_panel_bg_edit_url">修改链接</span>
+                                    </button>
+                                </div>
+                                <div id="${Constants.ID_PANEL_BG_QUICK_PICKS}" class="qr-bg-quick-picks"></div>
+                            </div>
+                        </div>
+
+                        <!-- 第二行：毛玻璃与聊天背景模糊（宽屏双列并排，窄屏自动单列） -->
+                        <div class="qr-theme-toggle-grid">
+                            <!-- 菜单毛玻璃效果 -->
+                            <div class="qr-theme-opt-card qr-theme-toggle-card">
+                                <div class="qr-theme-opt-main">
+                                    <span class="qr-theme-opt-icon" aria-hidden="true">
+                                        <i class="fa-solid fa-wand-sparkles"></i>
+                                    </span>
+                                    <div class="qr-setting-text">
+                                        <h3 class="qr-theme-opt-heading">
+                                            <span data-i18n="qra_card_panel_glass_title">菜单毛玻璃效果</span>
+                                            <i class="fa-solid fa-circle-question qr-setting-help-icon" data-help="panelGlass" data-i18n="[title]qra_help_tooltip" title="查看详细说明"></i>
+                                        </h3>
+                                        <p data-i18n="qra_card_panel_glass_desc">为菜单本体叠加通透毛玻璃质感，可自由搭配所有主题与背景图</p>
+                                    </div>
+                                </div>
+                                <label class="qr-toggle">
+                                    <input type="checkbox" id="${Constants.ID_PANEL_GLASS_CHECKBOX}">
+                                    <span class="qr-slider"></span>
+                                </label>
+                            </div>
+
+                            <!-- 聊天背景模糊效果 -->
+                            <div class="qr-theme-opt-card qr-theme-toggle-card">
+                                <div class="qr-theme-opt-main">
+                                    <span class="qr-theme-opt-icon" aria-hidden="true">
+                                        <i class="fa-solid fa-circle-half-stroke"></i>
+                                    </span>
+                                    <div class="qr-setting-text">
+                                        <h3 class="qr-theme-opt-heading">
+                                            <span data-i18n="qra_card_backdrop_title">聊天背景模糊效果</span>
+                                            <i class="fa-solid fa-circle-question qr-setting-help-icon" data-help="backdrop" data-i18n="[title]qra_help_tooltip" title="查看详细说明"></i>
+                                        </h3>
+                                        <p data-i18n="qra_card_backdrop_desc">打开菜单时对聊天背景应用毛玻璃模糊遮罩</p>
+                                    </div>
+                                </div>
+                                <label class="qr-toggle">
+                                    <input type="checkbox" id="${Constants.ID_BACKDROP_ENABLED_CHECKBOX}">
+                                    <span class="qr-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. 图标设置页面 -->
                 <div id="${Constants.ID_PAGE_ICON}" class="qr-settings-page">
                     <!-- 注意：弹窗遮罩已移至 body 根节点，不再此处 -->
 
@@ -746,6 +936,7 @@ export function handleSettingsChange(event) {
     }
     else if (id === Constants.ID_BACKDROP_ENABLED_CHECKBOX) {
         settings.enableBackdrop = event.target.checked;
+        syncAppearanceControls('settings');
     }
     else if (id === Constants.ID_COMBINED_BUTTONS_CHECKBOX) {
         if (window.quickReplyApi && window.quickReplyApi.settings) {
@@ -758,8 +949,17 @@ export function handleSettingsChange(event) {
         }
     }
     else if (id === Constants.ID_UI_THEME_DROPDOWN) {
-        settings.uiTheme = val;
+        applyThemeWithRipple(val, {
+            afterFinish: () => syncAppearanceControls('settings'),
+        });
+        return;
+    }
+    else if (id === Constants.ID_PANEL_GLASS_CHECKBOX) {
+        settings.panelGlassEnabled = event.target.checked;
         applyThemeStyles();
+        syncAppearanceControls('settings');
+        saveSettings();
+        return;
     }
 
     updateIconDisplay();
@@ -782,6 +982,9 @@ export function loadAndApplySettings() {
     setVal(Constants.ID_SETTINGS_ENABLED_DROPDOWN, settings.enabled);
     setVal(Constants.ID_UI_THEME_DROPDOWN, settings.uiTheme || Constants.UI_THEMES.LIGHT);
 
+    const panelGlassCheck = document.getElementById(Constants.ID_PANEL_GLASS_CHECKBOX);
+    if (panelGlassCheck) panelGlassCheck.checked = Boolean(settings.panelGlassEnabled);
+
     const shrink = document.getElementById(Constants.ID_AUTO_SHRINK_CHECKBOX);
     if(shrink) shrink.checked = settings.autoShrinkEnabled;
 
@@ -795,6 +998,7 @@ export function loadAndApplySettings() {
 
     // --- 新 UI 初始化 ---
     refreshCustomDropdown();
+    refreshPanelBgQuickPicks();
 
     const isCustom = settings.iconType === Constants.ICON_TYPES.CUSTOM;
     const isCharacter = settings.iconType === Constants.ICON_TYPES.CHARACTER_CARD;
@@ -862,6 +1066,7 @@ export function loadAndApplySettings() {
     }
 
     applyThemeStyles();
+    syncAppearanceControls('init');
 
     // 初始化滑块位置
     setTimeout(() => {
@@ -1077,6 +1282,48 @@ export function setupEventListeners() {
     bind(Constants.ID_BACKDROP_ENABLED_CHECKBOX, handleSettingsChange);
     bind(Constants.ID_COMBINED_BUTTONS_CHECKBOX, handleSettingsChange);
     bind(Constants.ID_UI_THEME_DROPDOWN, handleSettingsChange);
+    bind(Constants.ID_PANEL_GLASS_CHECKBOX, handleSettingsChange);
+
+    // 菜单面板背景：Context-Using 风格触发器 + 浮层菜单 + 自定义图片弹窗
+    const panelBgTrigger = document.getElementById(Constants.ID_PANEL_BG_MODE_TRIGGER);
+    const panelBgMenu = document.getElementById(Constants.ID_PANEL_BG_MODE_MENU);
+    if (panelBgTrigger && panelBgMenu) {
+        // 阻止浮层菜单的 mousedown/touchstart/pointerdown 冒泡到 document，防止 SillyTavern 自动收起扩展抽屉
+        ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach((evtName) => {
+            panelBgMenu.addEventListener(evtName, (event) => event.stopPropagation(), evtName === 'touchstart' ? { passive: true } : false);
+        });
+
+        panelBgTrigger.addEventListener('click', (event) => {
+            event.stopPropagation();
+            togglePanelBgMenu(panelBgTrigger, panelBgMenu);
+        });
+        panelBgMenu.querySelectorAll('[data-bg-mode]').forEach((item) => {
+            item.setAttribute('role', 'menuitemradio');
+            item.setAttribute('aria-checked', 'false');
+            item.addEventListener('click', (event) => {
+                event.stopPropagation();
+                const mode = item.dataset.bgMode;
+                closePanelBgMenu();
+                if (mode === Constants.PANEL_BG_MODES.CUSTOM) {
+                    openPanelBgCustomModal();
+                    return;
+                }
+                const settings = window.SillyTavern.getContext().extensionSettings[Constants.EXTENSION_NAME];
+                settings.panelBgMode = mode;
+                applyThemeStyles();
+                syncAppearanceControls('settings');
+                saveSettings();
+            });
+        });
+    }
+
+    const panelBgEditBtn = document.getElementById(Constants.ID_PANEL_BG_EDIT_BTN);
+    if (panelBgEditBtn) {
+        panelBgEditBtn.addEventListener('click', (event) => {
+            event.stopPropagation();
+            openPanelBgCustomModal();
+        });
+    }
 
     // --- 图标设置新界面监听 ---
     const sourceSelect = document.getElementById(Constants.ID_ICON_SOURCE_SELECT);
@@ -1152,6 +1399,17 @@ export function setupEventListeners() {
             populateWhitelistManagementUI();
         });
     }
+
+    // UI主题 TAB 点击事件
+    const themeTab = document.getElementById(Constants.ID_TAB_THEME);
+    if (themeTab) {
+        themeTab.addEventListener('click', () => {
+            applyThemeStyles();
+            refreshPanelBgQuickPicks();
+        });
+    }
+
+    window.addEventListener('resize', updateTabGliderState, { passive: true });
 
     // 使用说明按钮点击事件
     const helpBtn = document.getElementById(Constants.ID_BTN_OPEN_HELP);
@@ -1287,26 +1545,681 @@ export function setupEventListeners() {
     });
 }
 
-// 应用主题样式类到 body (互斥管理)
-export function applyThemeStyles() {
-    const settings = window.SillyTavern.getContext().extensionSettings[Constants.EXTENSION_NAME];
+// 渲染面板背景快捷选用芯片（复用用户在“按钮图标”中保存的自定义图标）
+function renderQuickPickChips(container, onSelect) {
+    if (!container) return;
+    const settings = window.SillyTavern?.getContext?.()?.extensionSettings?.[Constants.EXTENSION_NAME];
+    const savedIcons = Array.isArray(settings?.savedCustomIcons) ? settings.savedCustomIcons : [];
+    const currentUrl = (settings?.panelBgCustomUrl || '').trim();
+
+    container.innerHTML = '';
+    if (savedIcons.length === 0) {
+        container.style.display = 'none';
+        return;
+    }
+
+    container.style.display = 'flex';
+    savedIcons.forEach((icon) => {
+        if (!icon?.url) return;
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'qr-bg-quick-chip';
+        chip.dataset.url = icon.url.trim();
+        if (currentUrl && currentUrl === icon.url.trim()) {
+            chip.classList.add('active');
+        }
+        chip.title = icon.name || icon.url;
+
+        const img = document.createElement('img');
+        img.src = icon.url;
+        img.alt = '';
+        img.onerror = () => { img.style.display = 'none'; };
+
+        const label = document.createElement('span');
+        label.textContent = icon.name || translate('未命名图标', 'qra_unnamed_icon');
+
+        chip.append(img, label);
+        chip.addEventListener('click', (e) => {
+            e.stopPropagation();
+            onSelect(icon.url);
+        });
+        container.appendChild(chip);
+    });
+}
+
+export function refreshPanelBgQuickPicks() {
+    const selectBgUrl = (url) => {
+        const settings = window.SillyTavern.getContext().extensionSettings[Constants.EXTENSION_NAME];
+        settings.panelBgMode = Constants.PANEL_BG_MODES.CUSTOM;
+        settings.panelBgCustomUrl = url;
+        applyThemeStyles();
+        syncAppearanceControls('quick-pick');
+        saveSettings();
+    };
+
+    renderQuickPickChips(document.getElementById(Constants.ID_PANEL_BG_QUICK_PICKS), selectBgUrl);
+}
+
+export function getPanelBgModeMeta(mode, charInfo = null) {
+    if (mode === Constants.PANEL_BG_MODES.CHARACTER) {
+        return {
+            icon: 'fa-user',
+            label: translate('当前角色卡', 'qra_panel_bg_character'),
+            image: charInfo?.url || '',
+        };
+    }
+    if (mode === Constants.PANEL_BG_MODES.CUSTOM) {
+        return {
+            icon: 'fa-link',
+            label: translate('自定义图片', 'qra_panel_bg_custom'),
+            image: '',
+        };
+    }
+    return {
+        icon: 'fa-image',
+        label: translate('不设置背景图', 'qra_panel_bg_none'),
+        image: '',
+    };
+}
+
+function copyThemeTokensToOverlay(targetEl) {
+    if (!targetEl || !document.body) return;
+    const computed = window.getComputedStyle(document.body);
+    const vars = [
+        '--SmartThemeBlurTintColor',
+        '--SmartThemeBodyColor',
+        '--SmartThemeBorderColor',
+        '--SmartThemeQuoteColor',
+        '--SmartThemeEmColor',
+        '--SmartThemeChatTintColor',
+        '--mainFontFamily',
+        '--mainFontSize',
+    ];
+    vars.forEach((name) => {
+        const val = computed.getPropertyValue(name)?.trim();
+        if (val) targetEl.style.setProperty(name, val);
+    });
+}
+
+function syncPanelBgMenuActiveState(menu, bgMode) {
+    if (!menu) return;
+    menu.querySelectorAll('[data-bg-mode]').forEach((item) => {
+        const active = item.dataset.bgMode === bgMode;
+        item.classList.toggle('active', active);
+        item.setAttribute('aria-checked', String(active));
+    });
+}
+
+function updatePanelBgModeTrigger(settings, charInfo = null) {
+    const trigger = document.getElementById(Constants.ID_PANEL_BG_MODE_TRIGGER);
+    const mode = settings.panelBgMode || Constants.PANEL_BG_MODES.NONE;
+    const meta = getPanelBgModeMeta(mode, charInfo);
+
+    if (trigger) {
+        const content = trigger.querySelector('.qr-panel-bg-trigger-content');
+        trigger.dataset.bgMode = mode;
+        trigger.title = `${translate('菜单面板背景', 'qra_card_panel_bg_title')}: ${meta.label}`;
+
+        if (content) {
+            const visual = meta.image
+                ? `<img class="qr-panel-bg-trigger-avatar" src="${escapeUpdateHtml(meta.image)}" alt="">`
+                : `<i class="fa-solid ${meta.icon}"></i>`;
+            content.innerHTML = `${visual}<span>${escapeUpdateHtml(meta.label)}</span>`;
+        }
+    }
+
+    // 同步首次设置栏里的「面板背景」按钮图标（当前角色卡时显示圆形头像）
+    const obBgBtn = document.getElementById(Constants.ID_ONBOARDING_PANEL_BG_BTN);
+    if (obBgBtn) {
+        obBgBtn.dataset.bgMode = mode;
+        const visualEl = obBgBtn.querySelector('.qr-ob-chip-visual');
+        if (visualEl) {
+            visualEl.innerHTML = meta.image
+                ? `<img class="qr-ob-bg-avatar" src="${escapeUpdateHtml(meta.image)}" alt="">`
+                : `<i class="fa-solid ${meta.icon}"></i>`;
+        }
+    }
+}
+
+let activePanelBgMenu = null;
+
+export function closePanelBgMenu() {
+    if (!activePanelBgMenu) return;
+    const { trigger, menu, cleanup } = activePanelBgMenu;
+    activePanelBgMenu = null;
+    cleanup?.();
+    if (menu) {
+        menu.hidden = true;
+        menu.classList.remove('open');
+    }
+    if (trigger) {
+        trigger.classList.remove('open');
+        trigger.setAttribute('aria-expanded', 'false');
+    }
+}
+
+function positionPanelBgMenu(trigger, menu) {
+    const rect = trigger.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    const viewportWidth = window.visualViewport?.width || window.innerWidth;
+    const viewportHeight = window.visualViewport?.height || window.innerHeight;
+    const padding = 8;
+    const gap = 6;
+    const width = Math.min(Math.max(rect.width, menuRect.width || 210), viewportWidth - padding * 2);
+    const height = menuRect.height || 136;
+
+    let left = Math.min(rect.right - width, viewportWidth - width - padding);
+    left = Math.max(padding, left);
+
+    const spaceBelow = viewportHeight - rect.bottom - gap - padding;
+    const spaceAbove = rect.top - gap - padding;
+    let top;
+    if (spaceBelow < height && spaceAbove > spaceBelow) {
+        top = Math.max(padding, rect.top - gap - height);
+        menu.dataset.placement = 'top';
+    } else {
+        top = Math.min(viewportHeight - height - padding, rect.bottom + gap);
+        top = Math.max(padding, top);
+        menu.dataset.placement = 'bottom';
+    }
+
+    menu.style.minWidth = `${Math.round(width)}px`;
+    menu.style.left = `${Math.round(left)}px`;
+    menu.style.top = `${Math.round(top)}px`;
+}
+
+export function togglePanelBgMenu(trigger, menu) {
+    if (!trigger || !menu) return;
+    if (activePanelBgMenu?.menu === menu) {
+        closePanelBgMenu();
+        return;
+    }
+
+    closePanelBgMenu();
+    const settings = window.SillyTavern?.getContext?.()?.extensionSettings?.[Constants.EXTENSION_NAME];
+    syncPanelBgMenuActiveState(menu, settings?.panelBgMode || Constants.PANEL_BG_MODES.NONE);
+
+    if (menu.parentElement !== document.documentElement) {
+        document.documentElement.appendChild(menu);
+    }
+    copyThemeTokensToOverlay(menu);
+    menu.hidden = false;
+    menu.classList.add('open');
+    trigger.classList.add('open');
+    trigger.setAttribute('aria-expanded', 'true');
+    positionPanelBgMenu(trigger, menu);
+
+    const onOutside = (event) => {
+        if (menu.contains(event.target) || trigger.contains(event.target)) return;
+        closePanelBgMenu();
+    };
+    const onKey = (event) => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            closePanelBgMenu();
+            trigger.focus({ preventScroll: true });
+        }
+    };
+    const onScroll = (event) => {
+        if (event.target instanceof Node && menu.contains(event.target)) return;
+        closePanelBgMenu();
+    };
+    const onResize = () => closePanelBgMenu();
+
+    document.addEventListener('pointerdown', onOutside, true);
+    document.addEventListener('keydown', onKey, true);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onResize, { passive: true });
+    window.visualViewport?.addEventListener('resize', onResize, { passive: true });
+
+    activePanelBgMenu = {
+        trigger,
+        menu,
+        cleanup: () => {
+            document.removeEventListener('pointerdown', onOutside, true);
+            document.removeEventListener('keydown', onKey, true);
+            window.removeEventListener('scroll', onScroll, true);
+            window.removeEventListener('resize', onResize);
+            window.visualViewport?.removeEventListener('resize', onResize);
+        },
+    };
+}
+
+// 自定义背景图片弹窗：结构、交互与视觉直接对齐 Context-Using 的 askBackgroundImageUrl 模态框
+export function openPanelBgCustomModal(initialValue = '') {
+    const settings = window.SillyTavern?.getContext?.()?.extensionSettings?.[Constants.EXTENSION_NAME];
+    if (!settings) return;
+
+    document.getElementById(Constants.ID_PANEL_BG_MODAL)?.remove();
+    const previousFocus = document.activeElement;
+    const savedIcons = Array.isArray(settings.savedCustomIcons) ? settings.savedCustomIcons.filter((item) => item?.url) : [];
+
+    const overlay = document.createElement('div');
+    overlay.id = Constants.ID_PANEL_BG_MODAL;
+    overlay.className = 'qr-panel-bg-modal-overlay';
+    overlay.innerHTML = `
+        <div class="qr-panel-bg-modal-box" role="dialog" aria-modal="true" aria-labelledby="${Constants.ID_PANEL_BG_MODAL}-title">
+            <div class="qr-panel-bg-modal-header">
+                <span id="${Constants.ID_PANEL_BG_MODAL}-title">${translate('自定义背景图片', 'qra_panel_bg_custom_title')}</span>
+                <button type="button" class="qr-panel-bg-modal-close" data-action="close" title="${translate('关闭', 'qra_title_close')}" aria-label="${translate('关闭', 'qra_title_close')}">&times;</button>
+            </div>
+            <div class="qr-panel-bg-modal-tip">${translate('填写图片直链（图床链接），支持 http(s) 或 data:image 链接。背景图会应用到所有主题。', 'qra_panel_bg_custom_tip')}</div>
+            <div class="qr-panel-bg-modal-label-row">
+                <label class="qr-panel-bg-modal-label" for="${Constants.ID_PANEL_BG_MODAL_INPUT}">${translate('图片链接', 'qra_panel_bg_image_url')}</label>
+                <a class="qr-panel-bg-free-host" href="https://catbox.moe/" target="_blank" rel="noopener noreferrer">${translate('免费图床', 'qra_link_image_host')}</a>
+            </div>
+            <input type="text" id="${Constants.ID_PANEL_BG_MODAL_INPUT}" class="qr-panel-bg-modal-input" placeholder="${translate('https://example.com/background.jpg', 'qra_panel_bg_url_placeholder')}" value="${escapeUpdateHtml(initialValue || settings.panelBgCustomUrl || '')}">
+            ${savedIcons.length > 0 ? `
+            <div class="qr-panel-bg-modal-picks-section">
+                <span class="qr-panel-bg-modal-picks-label">${translate('快捷选用已保存图标', 'qra_panel_bg_quick_picks_label')}</span>
+                <div id="${Constants.ID_PANEL_BG_MODAL_PICKS}" class="qr-bg-quick-picks qr-panel-bg-modal-picks"></div>
+            </div>` : ''}
+            <div class="qr-panel-bg-modal-footer">
+                <button type="button" class="qr-panel-bg-modal-btn qr-panel-bg-modal-btn-cancel" data-action="close">${translate('取消', 'qra_btn_cancel')}</button>
+                <button type="button" class="qr-panel-bg-modal-btn qr-panel-bg-modal-btn-primary" data-action="save">${translate('确定', 'qra_btn_save')}</button>
+            </div>
+        </div>`;
+
+    // 挂载到 <html> 直下并同步主题变量，彻底规避部分酒馆主题把 body 设为 transform/fixed 导致遮罩与弹窗偏移裁切
+    document.documentElement.appendChild(overlay);
+    copyThemeTokensToOverlay(overlay);
+    void overlay.offsetWidth;
+    overlay.classList.add('visible');
+
+    const input = overlay.querySelector(`#${Constants.ID_PANEL_BG_MODAL_INPUT}`);
+    const picks = overlay.querySelector(`#${Constants.ID_PANEL_BG_MODAL_PICKS}`);
+    if (picks) {
+        renderQuickPickChips(picks, (url) => {
+            input.value = url;
+            picks.querySelectorAll('.qr-bg-quick-chip').forEach((chip) => {
+                chip.classList.toggle('active', chip.dataset.url === url);
+            });
+            input.focus({ preventScroll: true });
+        });
+    }
+
+    let closed = false;
+    const finish = () => {
+        if (closed) return;
+        closed = true;
+        document.removeEventListener('keydown', onKey, true);
+        overlay.classList.remove('visible');
+        setTimeout(() => overlay.remove(), 160);
+        if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    };
+    const warn = (message) => {
+        if (window.toastr) {
+            window.toastr.warning(message, '', {
+                positionClass: 'toast-top-center',
+                preventDuplicates: true,
+            });
+        } else {
+            alert(message);
+        }
+    };
+    const submit = () => {
+        const url = String(input?.value || '').trim();
+        if (!url) {
+            warn(translate('请填写图片链接', 'qra_panel_bg_url_required'));
+            input?.focus();
+            return;
+        }
+        if (!formatSafeCssImageUrl(url)) {
+            warn(translate('请输入有效的 http(s) 或 data:image 图片链接', 'qra_panel_bg_url_invalid'));
+            input?.focus();
+            return;
+        }
+
+        settings.panelBgMode = Constants.PANEL_BG_MODES.CUSTOM;
+        settings.panelBgCustomUrl = url;
+        applyThemeStyles();
+        syncAppearanceControls('modal');
+        saveSettings();
+        finish();
+    };
+    const onKey = (event) => {
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            finish();
+        } else if (event.key === 'Enter') {
+            event.preventDefault();
+            event.stopPropagation();
+            submit();
+        }
+    };
+
+    overlay.querySelectorAll('[data-action="close"]').forEach((button) => {
+        button.addEventListener('click', finish);
+    });
+    overlay.querySelector('[data-action="save"]')?.addEventListener('click', submit);
+    overlay.addEventListener('click', (event) => {
+        event.stopPropagation();
+        if (event.target === overlay) finish();
+    });
+    overlay.addEventListener('pointerdown', (event) => event.stopPropagation());
+    overlay.addEventListener('mousedown', (event) => event.stopPropagation());
+    overlay.addEventListener('touchstart', (event) => event.stopPropagation(), { passive: true });
+    overlay.addEventListener('wheel', (event) => event.stopPropagation(), { passive: true });
+    document.addEventListener('keydown', onKey, true);
+    setTimeout(() => input?.focus({ preventScroll: true }), 30);
+}
+
+// 双向同步设置面板、首次设置栏与真实菜单的外观控件状态
+export function syncAppearanceControls(source = '') {
+    const settings = window.SillyTavern?.getContext?.()?.extensionSettings?.[Constants.EXTENSION_NAME];
+    if (!settings) return;
+
     const theme = settings.uiTheme || Constants.UI_THEMES.LIGHT;
+    const isGlass = Boolean(settings.panelGlassEnabled);
+    const isBlur = Boolean(settings.enableBackdrop);
+    const bgMode = settings.panelBgMode || Constants.PANEL_BG_MODES.NONE;
+    const charInfo = bgMode === Constants.PANEL_BG_MODES.CHARACTER ? getCurrentCharacterBackgroundInfo() : null;
 
-    // 1. 获取所有已知的主题类名列表
-    const allThemeClasses = Object.values(Constants.UI_THEMES).filter(t => t !== 'light' && t !== 'system');
-    // 添加 system 的特殊映射类名（如果我们在 CSS 中给它定义了类名的话，这里使用了变量覆盖，但保持统一性也行）
+    // 1. 设置面板控件
+    if (source !== 'settings') {
+        const themeDd = document.getElementById(Constants.ID_UI_THEME_DROPDOWN);
+        if (themeDd && themeDd.value !== theme) {
+            themeDd.value = theme;
+            themeDd.dispatchEvent(new Event('qr:sync'));
+        }
+        const glassChk = document.getElementById(Constants.ID_PANEL_GLASS_CHECKBOX);
+        if (glassChk) glassChk.checked = isGlass;
+
+        const blurChk = document.getElementById(Constants.ID_BACKDROP_ENABLED_CHECKBOX);
+        if (blurChk) blurChk.checked = isBlur;
+    }
+
+    syncPanelBgMenuActiveState(document.getElementById(Constants.ID_PANEL_BG_MODE_MENU), bgMode);
+    updatePanelBgModeTrigger(settings, charInfo);
+
+    // 2. 首次设置栏控件（若当前存在）
+    if (source !== 'onboarding') {
+        const obTheme = document.getElementById(Constants.ID_ONBOARDING_THEME_SELECT);
+        if (obTheme && obTheme.value !== theme) {
+            obTheme.value = theme;
+            obTheme.dispatchEvent(new Event('qr:sync'));
+        }
+
+        const obGlass = document.getElementById(Constants.ID_ONBOARDING_GLASS_CHECK);
+        if (obGlass) {
+            obGlass.checked = isGlass;
+            obGlass.closest('.qr-ob-toggle-chip')?.classList.toggle('is-checked', isGlass);
+        }
+
+        const obBlur = document.getElementById(Constants.ID_ONBOARDING_BLUR_CHECK);
+        if (obBlur) {
+            obBlur.checked = isBlur;
+            obBlur.closest('.qr-ob-toggle-chip')?.classList.toggle('is-checked', isBlur);
+        }
+
+        const obBgMenu = document.getElementById(Constants.ID_ONBOARDING_PANEL_BG_MENU);
+        if (obBgMenu) {
+            obBgMenu.querySelectorAll('.qr-ob-icon-option').forEach((opt) => {
+                opt.classList.toggle('active', opt.dataset.bgMode === bgMode);
+            });
+        }
+    }
+
+    refreshPanelBgQuickPicks();
+}
+
+// 刷新内嵌迷你预览标签与设置页面板背景状态提示
+function updateThemePreviewMeta(settings, hasValidBg, charInfo) {
+    const theme = settings.uiTheme || Constants.UI_THEMES.LIGHT;
+    const isGlass = Boolean(settings.panelGlassEnabled);
+    const bgMode = settings.panelBgMode || Constants.PANEL_BG_MODES.NONE;
+
+    // 1. 迷你预览顶部标签胶囊
+    const tagsEl = document.getElementById('qr-assistant-preview-tags');
+    if (tagsEl) {
+        const tags = [getThemeDisplayLabel(theme)];
+        if (isGlass) {
+            tags.push(translate('毛玻璃', 'qra_tag_glass'));
+        }
+        if (bgMode === Constants.PANEL_BG_MODES.CHARACTER) {
+            tags.push(translate('当前角色卡', 'qra_panel_bg_character'));
+        } else if (bgMode === Constants.PANEL_BG_MODES.CUSTOM) {
+            tags.push(translate('自定义图片', 'qra_panel_bg_custom'));
+        }
+        tagsEl.innerHTML = tags.map((t) => `<span class="qr-preview-tag">${escapeUpdateHtml(t)}</span>`).join('');
+    }
+
+    // 2. 设置页自定义背景紧凑摘要区
+    const customWrapper = document.getElementById(Constants.ID_PANEL_BG_CUSTOM_WRAPPER);
+    if (customWrapper) {
+        const isCustom = bgMode === Constants.PANEL_BG_MODES.CUSTOM;
+        customWrapper.classList.toggle('visible', isCustom);
+        if (isCustom) {
+            const customUrl = String(settings.panelBgCustomUrl || '').trim();
+            const thumb = document.getElementById(Constants.ID_PANEL_BG_CUSTOM_THUMB);
+            const label = document.getElementById(Constants.ID_PANEL_BG_CUSTOM_LABEL);
+            if (thumb) {
+                if (customUrl && hasValidBg) {
+                    thumb.src = customUrl;
+                    thumb.hidden = false;
+                } else {
+                    thumb.removeAttribute('src');
+                    thumb.hidden = true;
+                }
+            }
+            if (label) {
+                label.textContent = customUrl || translate('尚未设置图片链接，点击右侧填写', 'qra_panel_bg_custom_empty');
+                label.title = customUrl;
+            }
+        }
+    }
+
+    // 3. 设置页「菜单面板背景」卡片副标题（动态反映当前背景状态，去除多余灰色横条）
+    const statusEl = document.getElementById(Constants.ID_PANEL_BG_CHAR_HINT);
+    if (statusEl) {
+        if (bgMode === Constants.PANEL_BG_MODES.CHARACTER) {
+            statusEl.removeAttribute('data-i18n');
+            statusEl.classList.add('is-active-status');
+            if (charInfo?.url) {
+                statusEl.textContent = charInfo.name
+                    ? `${translate('当前角色背景', 'qra_panel_bg_char_active')}：${charInfo.name}`
+                    : translate('已自动加载当前角色卡背景', 'qra_panel_bg_char_loaded');
+            } else {
+                statusEl.textContent = translate('当前未进入角色聊天，进入聊天后将自动显示角色卡背景', 'qra_panel_bg_char_empty');
+            }
+        } else if (bgMode === Constants.PANEL_BG_MODES.CUSTOM) {
+            statusEl.removeAttribute('data-i18n');
+            statusEl.classList.add('is-active-status');
+            statusEl.textContent = hasValidBg
+                ? translate('已启用自定义背景图，会应用到所有主题', 'qra_panel_bg_custom_active')
+                : translate('请点击右侧按钮填写自定义图片链接', 'qra_panel_bg_custom_empty');
+        } else {
+            statusEl.setAttribute('data-i18n', 'qra_card_panel_bg_desc');
+            statusEl.classList.remove('is-active-status');
+            statusEl.textContent = translate('可选当前角色卡或自定义图片作为菜单底图', 'qra_card_panel_bg_desc');
+        }
+    }
+
+    // 4. 设置页与首次设置栏背景模式触发器同步
+    updatePanelBgModeTrigger(settings, charInfo);
+}
+
+// --- 主题切换水波纹（严格对齐 Context-Using 的 View Transitions：从目标面板左下角扩散到右上角） ---
+let activeThemeTransition = null;
+const THEME_RIPPLE_DURATION_MS = 520;
+const THEME_RIPPLE_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+function isVisibleSurface(element) {
+    if (!element?.isConnected) return false;
+    if (element.getClientRects().length === 0) return false;
+    const style = window.getComputedStyle(element);
+    if (style.display === 'none' || style.visibility === 'hidden' || style.opacity === '0') return false;
+    const rect = element.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0;
+}
+
+function getThemeRippleRect() {
+    const menu = sharedState.domElements.menu || document.getElementById(Constants.ID_MENU);
+    const previewStage = document.getElementById(Constants.ID_THEME_PREVIEW_STAGE);
+    const targets = [];
+
+    if (menu?.classList.contains('visible') && isVisibleSurface(menu)) {
+        targets.push(menu);
+    }
+    if (isVisibleSurface(previewStage)) {
+        targets.push(previewStage);
+    }
+
+    if (targets.length === 0) return null;
+    if (targets.length === 1) return targets[0].getBoundingClientRect();
+
+    const rects = targets.map((el) => el.getBoundingClientRect());
+    const left = Math.min(...rects.map((r) => r.left));
+    const top = Math.min(...rects.map((r) => r.top));
+    const right = Math.max(...rects.map((r) => r.right));
+    const bottom = Math.max(...rects.map((r) => r.bottom));
+    return {
+        left,
+        top,
+        right,
+        bottom,
+        width: right - left,
+        height: bottom - top,
+    };
+}
+
+export function applyThemeWithRipple(newTheme, { afterFinish = null } = {}) {
+    const settings = window.SillyTavern?.getContext?.()?.extensionSettings?.[Constants.EXTENSION_NAME];
+    if (!settings || !newTheme) return;
+
+    if ((settings.uiTheme || Constants.UI_THEMES.LIGHT) === newTheme) {
+        applyThemeStyles();
+        if (typeof afterFinish === 'function') afterFinish();
+        return;
+    }
+
+    closePanelBgMenu();
+
+    const applyNow = () => {
+        settings.uiTheme = newTheme;
+        applyThemeStyles();
+    };
+    const finish = () => {
+        saveSettings();
+        if (typeof afterFinish === 'function') afterFinish();
+    };
+    const cleanup = () => {
+        document.documentElement.classList.remove('qr-theme-switching');
+    };
+    const reduceMotion = typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const rect = getThemeRippleRect();
+
+    if (reduceMotion || !rect || typeof document.startViewTransition !== 'function') {
+        applyNow();
+        finish();
+        return;
+    }
+
+    // 与 Context-Using 一致：以受主题影响的面板左下角为圆心，半径覆盖对角线 + 40px 余量，
+    // 在 520ms 内由左下向右上平滑扩散。
+    const originX = rect.left;
+    const originY = rect.bottom;
+    const radius = Math.hypot(rect.width, rect.height) + 40;
+
+    if (activeThemeTransition) {
+        try { activeThemeTransition.skipTransition(); } catch (error) { /* 旧动画可能已结束 */ }
+        activeThemeTransition = null;
+    }
+
+    try {
+        document.documentElement.classList.add('qr-theme-switching');
+        const transition = document.startViewTransition(applyNow);
+        activeThemeTransition = transition;
+
+        transition.ready.then(() => {
+            if (activeThemeTransition !== transition) return;
+            document.documentElement.animate(
+                {
+                    clipPath: [
+                        `circle(0px at ${originX}px ${originY}px)`,
+                        `circle(${radius}px at ${originX}px ${originY}px)`,
+                    ],
+                },
+                {
+                    duration: THEME_RIPPLE_DURATION_MS,
+                    easing: THEME_RIPPLE_EASING,
+                    pseudoElement: '::view-transition-new(root)',
+                },
+            );
+        }).catch(() => {});
+
+        transition.finished.catch(() => {}).finally(() => {
+            if (activeThemeTransition === transition) {
+                activeThemeTransition = null;
+                cleanup();
+                finish();
+            }
+        });
+    } catch (error) {
+        Logger.warn(LogCategory.SYSTEM, '主题水波纹切换失败，已回退为即时切换:', error);
+        cleanup();
+        applyNow();
+        finish();
+    }
+}
+
+// 应用主题、毛玻璃与菜单面板背景到真实菜单和设置页迷你预览
+export function applyThemeStyles() {
+    const settings = window.SillyTavern?.getContext?.()?.extensionSettings?.[Constants.EXTENSION_NAME];
+    if (!settings) return;
+
+    const theme = settings.uiTheme || Constants.UI_THEMES.LIGHT;
+    const isGlass = Boolean(settings.panelGlassEnabled);
+    const bgMode = settings.panelBgMode || Constants.PANEL_BG_MODES.NONE;
+
+    // 1. 互斥管理 body 主题类名
+    const allThemeClasses = Object.values(Constants.UI_THEMES).filter((t) => t !== 'light' && t !== 'system');
     allThemeClasses.push('qra-theme-system');
-
-    // 2. 清理所有主题类名
     document.body.classList.remove(...allThemeClasses);
 
-    // 3. 添加当前选中的主题类名
     if (theme === Constants.UI_THEMES.SYSTEM) {
         document.body.classList.add('qra-theme-system');
     } else if (theme !== Constants.UI_THEMES.LIGHT) {
-        // Light 模式使用 CSS 中的 :root 或默认值，不需要添加类
         document.body.classList.add(theme);
     }
+
+    // 2. 毛玻璃状态同步到 body、真实菜单与迷你预览
+    document.body.classList.toggle('qr-panel-glass', isGlass);
+
+    // 3. 解析菜单面板背景图 URL
+    let resolvedUrl = '';
+    const charInfo = bgMode === Constants.PANEL_BG_MODES.CHARACTER
+        ? getCurrentCharacterBackgroundInfo()
+        : { url: '', name: '' };
+
+    if (bgMode === Constants.PANEL_BG_MODES.CHARACTER) {
+        resolvedUrl = charInfo.url;
+    } else if (bgMode === Constants.PANEL_BG_MODES.CUSTOM) {
+        resolvedUrl = settings.panelBgCustomUrl || '';
+    }
+
+    const safeCssBgUrl = formatSafeCssImageUrl(resolvedUrl);
+    const hasValidBg = Boolean(safeCssBgUrl);
+
+    const surfaces = [
+        sharedState.domElements.menu || document.getElementById(Constants.ID_MENU),
+        document.getElementById(Constants.ID_THEME_PREVIEW_MENU)
+    ].filter(Boolean);
+
+    surfaces.forEach((surface) => {
+        surface.classList.toggle('qr-panel-glass', isGlass);
+        surface.classList.toggle('qr-panel-has-bg', hasValidBg);
+        if (hasValidBg) {
+            surface.style.setProperty('--qr-panel-bg-image', safeCssBgUrl);
+        } else {
+            surface.style.removeProperty('--qr-panel-bg-image');
+        }
+    });
+
+    updateThemePreviewMeta(settings, hasValidBg, charInfo);
 }
 
 // --- 预览更新辅助函数 ---
@@ -1380,6 +2293,7 @@ function openManageModal() {
 
         settings.savedCustomIcons.splice(index, 1);
         saveSettings();
+        refreshPanelBgQuickPicks();
         openManageModal(); // 重新渲染列表
     };
 
@@ -1439,6 +2353,7 @@ function openManageModal() {
                 }
 
                 saveSettings();
+                refreshPanelBgQuickPicks();
                 openManageModal(); // 保存后回到管理列表
             } else {
                 alert(translate("名称和链接不能为空", 'qra_alert_name_url_required'));
@@ -1493,6 +2408,7 @@ function openAddModal() {
         overlay.classList.remove('visible');
 
         refreshCustomDropdown();
+        refreshPanelBgQuickPicks();
         // 切换下拉框并触发事件
         const select = document.getElementById(Constants.ID_ICON_SOURCE_SELECT);
         if(select) {
@@ -2791,14 +3707,24 @@ function createSettingHelpModalHtml(helpKey) {
         defaultContent = '启用该功能后，插件将会将聊天输入框上方的按钮区域都折叠起来。\n\n而当点击鼠标移动到或者手动点击输入框区域时，则又会自动展开显示所有按钮。\n\n该功能可以与白名单按钮搭配使用，因为只有白名单按钮（或输入助手按钮）才会在聊天输入框上方显示。如果大家使用QR助手时，不了解或者没有使用白名单功能以及输入助手则可以不用开启。';
     } else if (helpKey === 'backdrop') {
         titleI18n = 'qra_card_backdrop_title';
-        defaultTitle = '背景模糊效果';
+        defaultTitle = '聊天背景模糊效果';
         contentI18n = 'qra_setting_help_backdrop';
-        defaultContent = '启用该功能后，当每次点击聊天输入框右边发送按钮左边的QR助手按钮打开菜单面板时，背景都会进行模糊处理。\n\n打个比方，这就跟手机切后台一样，切后台时桌面是模糊的。该功能实现的就是这种效果，打开菜单面板时把背景模糊化处理。\n\n因此，该功能有利于减少视觉疲劳（但背景模糊效果有延迟）。';
+        defaultContent = '启用该功能后，当每次点击聊天输入框右边发送按钮左边的QR助手按钮打开菜单面板时，聊天背景都会进行模糊处理。\n\n打个比方，这就跟手机切后台一样，切后台时桌面是模糊的。该功能实现的就是这种效果，打开菜单面板时把聊天背景模糊化处理。\n\n因此，该功能有利于减少视觉疲劳（但聊天背景模糊效果有延迟）。';
     } else if (helpKey === 'combined') {
         titleI18n = 'qra_card_combined_title';
         defaultTitle = '合并快速回复';
         contentI18n = 'qra_setting_help_combined';
         defaultContent = '启用该功能后，将会使聊天输入框上方的按钮都紧贴在一块，而不是每个脚本/QR的内的按钮都单独为一行。\n\n该功能也是搭配白名单功能使用的，因为只有移入白名单的按钮才会保留显示在聊天输入框区域上方。\n\n这个功能实际上就是酒馆原生的快速回复中的"合并快速回复"，是一个开关，作用完全一样（大家在快速回复或者QR助手中开启/禁用该开关都是可以的，这两个地方是双向同步更新的）。\n\n在QR助手也重复做这个开关主要是方便大家进行启用/禁用。';
+    } else if (helpKey === 'panelGlass') {
+        titleI18n = 'qra_card_panel_glass_title';
+        defaultTitle = '菜单毛玻璃效果';
+        contentI18n = 'qra_setting_help_panel_glass';
+        defaultContent = '启用该功能后，QR助手菜单面板本体将切换为半透明磨砂毛玻璃质感，可自由叠加到全部 UI 主题之上。\n\n该效果与「聊天背景模糊效果」（对菜单背后的整页聊天背景施加模糊遮罩）相互独立，可以单独开启，也可以与「菜单面板背景」搭配呈现柔和的磨砂立绘质感。';
+    } else if (helpKey === 'panelBg') {
+        titleI18n = 'qra_card_panel_bg_title';
+        defaultTitle = '菜单面板背景';
+        contentI18n = 'qra_setting_help_panel_bg';
+        defaultContent = '允许为菜单面板本体叠加底图，提供三种模式：\n\n1. 不设置背景图：仅显示所选 UI 主题配色与纹理。\n2. 当前角色卡作为背景图：自动读取当前聊天角色的高清头像作为菜单底图，切换角色时自动更新。\n3. 上传自定义图片（图床链接）：点击后在弹窗中粘贴图片直链，或快捷选用在「按钮图标」页面保存过的自定义图标。\n\n搭配「菜单毛玻璃效果」开启时，底图会柔焦雾化并与主题色调自然融合，兼顾美观与按钮文字可读性。';
     } else if (helpKey === 'sort') {
         titleI18n = 'qra_card_sort_title';
         defaultTitle = '菜单按钮排序';

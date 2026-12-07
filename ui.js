@@ -4,7 +4,8 @@ import { fetchQuickReplies } from './api.js';
 import { sharedState } from './state.js';
 import { applyWhitelistDOMChanges } from './whitelist.js';
 import { Logger, LogCategory } from './logger.js';
-import { saveSettings, applyThemeStyles, updateIconDisplay } from './settings.js';
+import { saveSettings, applyThemeStyles, applyThemeWithRipple, updateIconDisplay, buildThemeOptionsHtml, syncAppearanceControls, refreshPanelBgQuickPicks, openPanelBgCustomModal, getCurrentCharacterBackgroundInfo, getPanelBgModeMeta } from './settings.js';
+import { enhanceSettingsSelects, closeAllSettingsSelects, destroySettingsSelects } from './custom-select.js';
 import { translate } from '../../../i18n.js';
 
 // 滚动条自动隐藏/显示逻辑辅助函数 (导出供 Settings 使用)
@@ -265,10 +266,11 @@ export function renderQuickReplies(scriptReplies, standardReplies) {
         if (replies && replies.length > 0) {
             container.style.display = 'flex';
 
+            let currentGroup = null;
             replies.forEach((reply, index) => {
                 const btn = createQuickReplyItem(reply);
 
-                // 相同来源(setName)合并背景
+                // 相同来源(setName)合并进同一个 .qr-action-group 容器，彻底消除组内分割线与半透明合成缝隙
                 const prev = replies[index - 1];
                 const next = replies[index + 1];
                 const currSet = reply.setName;
@@ -276,20 +278,31 @@ export function renderQuickReplies(scriptReplies, standardReplies) {
                 const isPrevSame = prev && prev.setName === currSet;
                 const isNextSame = next && next.setName === currSet;
 
-                if (!isPrevSame && isNextSame) {
-                    btn.classList.add('group-start');
-                } else if (isPrevSame && isNextSame) {
-                    btn.classList.add('group-middle');
-                } else if (isPrevSame && !isNextSame) {
-                    btn.classList.add('group-end');
-                }
-
                 btn.addEventListener('click', (e) => {
                      if (window.quickReplyMenu?.handleQuickReplyClick) {
                         window.quickReplyMenu.handleQuickReplyClick(e);
                      }
                 });
-                container.appendChild(btn);
+
+                if (!isPrevSame && isNextSame) {
+                    btn.classList.add('group-start');
+                    currentGroup = document.createElement('div');
+                    currentGroup.className = 'qr-action-group';
+                    currentGroup.appendChild(btn);
+                    container.appendChild(currentGroup);
+                } else if (isPrevSame && isNextSame) {
+                    btn.classList.add('group-middle');
+                    if (currentGroup) currentGroup.appendChild(btn);
+                    else container.appendChild(btn);
+                } else if (isPrevSame && !isNextSame) {
+                    btn.classList.add('group-end');
+                    if (currentGroup) currentGroup.appendChild(btn);
+                    else container.appendChild(btn);
+                    currentGroup = null;
+                } else {
+                    currentGroup = null;
+                    container.appendChild(btn);
+                }
             });
         } else {
             container.style.display = 'none';
@@ -350,15 +363,20 @@ export function updateMenuVisibilityUI() {
     if (!menu || !rocketButton) return;
 
     if (show) {
-        const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+        const docW = document.documentElement?.clientWidth || window.innerWidth;
+        const vpW = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+        const vw = Math.min(docW, vpW);
         const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
         const isMobile = vw < 600;
-        const targetWidth = isMobile ? vw * 0.95 : Math.min(vw * 0.85, 800);
+        const targetWidth = isMobile ? Math.round(vw * 0.94) : Math.round(Math.min(vw * 0.85, 800));
 
         menu.style.width = `${targetWidth}px`;
         menu.style.maxHeight = `${vh - 40}px`;
 
         const settings = window.SillyTavern?.getContext()?.extensionSettings?.[Constants.EXTENSION_NAME];
+
+        // 每次打开菜单前同步一次主题、毛玻璃与角色卡/自定义面板背景
+        applyThemeStyles();
 
         // 先在隐藏状态下渲染内容，再显示菜单，避免首次打开时出现"由小变大"的视觉跳变
         try {
@@ -366,7 +384,12 @@ export function updateMenuVisibilityUI() {
                 renderOnboardingHeader(menu, settings);
             } else {
                 const header = document.getElementById(Constants.ID_ONBOARDING_HEADER);
-                if (header) header.remove();
+                if (header) {
+                    destroySettingsSelects(header);
+                    header.remove();
+                }
+                document.getElementById(Constants.ID_ONBOARDING_ICON_MENU)?.remove();
+                document.getElementById(Constants.ID_ONBOARDING_PANEL_BG_MENU)?.remove();
             }
 
             const { scripts, standard } = fetchQuickReplies();
@@ -408,6 +431,8 @@ export function updateMenuVisibilityUI() {
         }
     } else {
         menu.classList.remove('visible');
+        closeAllOnboardingPopovers();
+        closeAllSettingsSelects();
         hideBackdropImmediate(sharedState.domElements.backdrop);
         rocketButton.classList.remove('active');
         rocketButton.classList.remove('qr-avatar-rotated');
@@ -522,6 +547,60 @@ function showCustomIconGuidance(menuContainer) {
     });
 }
 
+function closeAllOnboardingPopovers() {
+    document.querySelectorAll('.qr-ob-icon-menu.open').forEach((el) => {
+        el.classList.remove('open');
+    });
+}
+
+// 将首次设置栏下拉菜单以 fixed 浮层方式挂载到 body，避免菜单高度较小时被 #qr-assistant 的 overflow: hidden 裁剪
+function toggleOnboardingPopover(triggerBtn, menuEl) {
+    const willOpen = !menuEl.classList.contains('open');
+    closeAllOnboardingPopovers();
+    closeAllSettingsSelects();
+    if (!willOpen) return;
+
+    if (menuEl.parentElement !== document.body) {
+        document.body.appendChild(menuEl);
+    }
+
+    menuEl.classList.add('open');
+
+    const btnRect = triggerBtn.getBoundingClientRect();
+    const vw = window.visualViewport?.width || window.innerWidth;
+    const vh = window.visualViewport?.height || window.innerHeight;
+    const pad = 8;
+    const gap = 4;
+
+    const menuRect = menuEl.getBoundingClientRect();
+    const menuWidth = menuRect.width || 136;
+    const menuHeight = menuRect.height || 100;
+
+    let left = btnRect.left + (btnRect.width - menuWidth) / 2;
+    left = Math.max(pad, Math.min(vw - menuWidth - pad, left));
+
+    const spaceBelow = vh - btnRect.bottom - gap - pad;
+    const spaceAbove = btnRect.top - gap - pad;
+    let top;
+    if (spaceBelow < menuHeight && spaceAbove > spaceBelow) {
+        top = Math.max(pad, btnRect.top - gap - menuHeight);
+    } else {
+        top = Math.min(vh - menuHeight - pad, btnRect.bottom + gap);
+        top = Math.max(pad, top);
+    }
+
+    menuEl.style.left = `${Math.round(left)}px`;
+    menuEl.style.top = `${Math.round(top)}px`;
+}
+
+function escapeAttr(text) {
+    return String(text ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
 /**
  * 渲染首次设置栏 (Onboarding Header)
  * @param {HTMLElement} menuContainer 菜单容器
@@ -533,110 +612,176 @@ function renderOnboardingHeader(menuContainer, settings) {
     const header = document.createElement('div');
     header.id = Constants.ID_ONBOARDING_HEADER;
 
-    // 构建 UI Themes 选项
-    const themes = [
-        { val: Constants.UI_THEMES.LIGHT, label: translate('默认', 'qra_theme_default') },
-        { val: Constants.UI_THEMES.LETTER, label: translate('日系信笺', 'qra_theme_letter') },
-        { val: Constants.UI_THEMES.SYSTEM, label: translate('跟随酒馆', 'qra_theme_system') },
-        { val: Constants.UI_THEMES.CUTE, label: translate('樱花', 'qra_theme_sakura') },
-        { val: Constants.UI_THEMES.CLASSICAL, label: translate('古典', 'qra_theme_classical') },
-        { val: Constants.UI_THEMES.DARK, label: translate('暗黑', 'qra_theme_dark') },
-        { val: Constants.UI_THEMES.PAPER, label: translate('和纸', 'qra_theme_paper') },
-        { val: Constants.UI_THEMES.CERAMIC, label: translate('白瓷', 'qra_theme_ceramic') },
-        { val: Constants.UI_THEMES.LAVENDER, label: translate('薰衣草', 'qra_theme_lavender') },
-        { val: Constants.UI_THEMES.SMOKED, label: translate('烟熏', 'qra_theme_smoked') },
-        { val: Constants.UI_THEMES.AURORA, label: translate('极光', 'qra_theme_aurora') },
-        { val: Constants.UI_THEMES.FOREST, label: translate('迷雾森林', 'qra_theme_forest') }
-    ];
+    const currentTheme = settings.uiTheme || Constants.UI_THEMES.LIGHT;
+    const optionsHtml = buildThemeOptionsHtml(currentTheme, { useDataI18n: false });
 
-    let optionsHtml = '';
-    themes.forEach(t => {
-        const selected = (settings.uiTheme === t.val) ? 'selected' : '';
-        optionsHtml += `<option value="${t.val}" ${selected}>${t.label}</option>`;
-    });
+    const isBlur = Boolean(settings.enableBackdrop);
+    const isPanelGlass = Boolean(settings.panelGlassEnabled);
+    const currentBgMode = settings.panelBgMode || Constants.PANEL_BG_MODES.NONE;
+    const charInfo = currentBgMode === Constants.PANEL_BG_MODES.CHARACTER ? getCurrentCharacterBackgroundInfo() : null;
+    const bgMeta = getPanelBgModeMeta(currentBgMode, charInfo);
+    const bgVisualHtml = bgMeta.image
+        ? `<img class="qr-ob-bg-avatar" src="${escapeAttr(bgMeta.image)}" alt="">`
+        : `<i class="fa-solid ${bgMeta.icon}"></i>`;
 
-    const isBlur = settings.enableBackdrop ? 'checked' : '';
-
-    // 确定当前图标来源
+    // 确定当前按钮图标来源
     const currentIconType = settings.iconType || Constants.ICON_TYPES.STAR;
     let currentSource = 'builtin';
     if (currentIconType === Constants.ICON_TYPES.CHARACTER_CARD) currentSource = 'character';
     else if (currentIconType === Constants.ICON_TYPES.CUSTOM) currentSource = 'custom';
 
-    const isActive = (source) => source === currentSource ? 'active' : '';
+    const isIconActive = (source) => source === currentSource ? 'active' : '';
+    const isBgActive = (mode) => mode === currentBgMode ? 'active' : '';
 
     header.innerHTML = `
-        <div class="qr-ob-group">
-            <i class="fa-solid fa-palette" title="${translate('快速外观设置', 'qra_onboarding_theme')}"></i>
-            <select id="${Constants.ID_ONBOARDING_THEME_SELECT}" class="qr-ob-select">
-                ${optionsHtml}
-            </select>
-        </div>
-        <div class="qr-ob-group qr-ob-icon-source">
-            <button id="${Constants.ID_ONBOARDING_ICON_SOURCE}" class="qr-ob-icon-btn" title="${translate('切换图标来源', 'qra_onboarding_icon')}">
-                <i class="fa-solid fa-icons"></i>
-                <span>${translate('设置图标', 'qra_onboarding_icon')}</span>
-            </button>
-            <div id="${Constants.ID_ONBOARDING_ICON_MENU}" class="qr-ob-icon-menu">
-                <div class="qr-ob-icon-option ${isActive('character')}" data-source="character">
-                    <i class="fa-solid fa-user-circle"></i>
-                    <span>${translate('当前角色卡', 'qra_onboarding_char_card')}</span>
-                </div>
-                <div class="qr-ob-icon-option ${isActive('builtin')}" data-source="builtin">
-                    <i class="fa-solid fa-star-and-crescent"></i>
-                    <span>${translate('内置图标', 'qra_onboarding_builtin')}</span>
-                </div>
-                <div class="qr-ob-icon-option ${isActive('custom')}" data-source="custom">
-                    <i class="fa-solid fa-image"></i>
-                    <span>${translate('自定义图标', 'qra_onboarding_custom')}</span>
+        <div class="qr-ob-top-bar">
+            <div class="qr-ob-title-wrap">
+                <span class="qr-ob-title-badge" aria-hidden="true"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
+                <div class="qr-ob-title-text">
+                    <strong>${translate('快速外观设置', 'qra_onboarding_theme')}</strong>
+                    <span class="qr-ob-subtitle">${translate('选好喜欢的外观，随时可在设置中调整', 'qra_onboarding_subtitle')}</span>
                 </div>
             </div>
+            <button type="button" id="${Constants.ID_ONBOARDING_BTN_DONE}" class="qr-ob-btn">
+                <i class="fa-solid fa-check"></i>
+                <span>${translate('完成设置', 'qra_onboarding_done')}</span>
+            </button>
         </div>
-        <div class="qr-ob-group">
-            <label style="cursor:pointer; display:flex; align-items:center; gap:4px;">
-                <input type="checkbox" id="${Constants.ID_ONBOARDING_BLUR_CHECK}" ${isBlur}>
-                ${translate('背景模糊', 'qra_onboarding_blur')}
-            </label>
+        <div class="qr-ob-toolbar">
+            <div class="qr-ob-theme-field">
+                <i class="fa-solid fa-palette qr-ob-field-icon" aria-hidden="true"></i>
+                <select id="${Constants.ID_ONBOARDING_THEME_SELECT}" class="qr-ob-select" aria-label="${translate('UI 主题', 'qra_label_ui_theme')}">
+                    ${optionsHtml}
+                </select>
+            </div>
+            <div class="qr-ob-actions-grid">
+                <div class="qr-ob-popover-wrap">
+                    <button type="button" id="${Constants.ID_ONBOARDING_PANEL_BG_BTN}" class="qr-ob-chip-btn" data-bg-mode="${escapeAttr(currentBgMode)}" title="${translate('菜单面板背景', 'qra_card_panel_bg_title')}">
+                        <span class="qr-ob-chip-visual">${bgVisualHtml}</span>
+                        <span class="qr-ob-chip-label">${translate('面板背景', 'qra_onboarding_panel_bg')}</span>
+                        <i class="fa-solid fa-chevron-down qr-ob-chip-caret" aria-hidden="true"></i>
+                    </button>
+                    <div id="${Constants.ID_ONBOARDING_PANEL_BG_MENU}" class="qr-ob-icon-menu">
+                        <div class="qr-ob-icon-option ${isBgActive(Constants.PANEL_BG_MODES.NONE)}" data-bg-mode="${Constants.PANEL_BG_MODES.NONE}">
+                            <i class="fa-solid fa-image"></i>
+                            <span>${translate('不设置背景图', 'qra_panel_bg_none')}</span>
+                        </div>
+                        <div class="qr-ob-icon-option ${isBgActive(Constants.PANEL_BG_MODES.CHARACTER)}" data-bg-mode="${Constants.PANEL_BG_MODES.CHARACTER}">
+                            <i class="fa-solid fa-user"></i>
+                            <span>${translate('当前角色卡作为背景图', 'qra_panel_bg_character_option')}</span>
+                        </div>
+                        <div class="qr-ob-icon-option ${isBgActive(Constants.PANEL_BG_MODES.CUSTOM)}" data-bg-mode="${Constants.PANEL_BG_MODES.CUSTOM}">
+                            <i class="fa-solid fa-link"></i>
+                            <span>${translate('上传自定义图片（图床链接）', 'qra_panel_bg_custom_option')}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="qr-ob-popover-wrap">
+                    <button type="button" id="${Constants.ID_ONBOARDING_ICON_SOURCE}" class="qr-ob-chip-btn" title="${translate('切换图标来源', 'qra_onboarding_icon')}">
+                        <span class="qr-ob-chip-visual"><i class="fa-solid fa-icons"></i></span>
+                        <span class="qr-ob-chip-label">${translate('设置图标', 'qra_onboarding_icon')}</span>
+                        <i class="fa-solid fa-chevron-down qr-ob-chip-caret" aria-hidden="true"></i>
+                    </button>
+                    <div id="${Constants.ID_ONBOARDING_ICON_MENU}" class="qr-ob-icon-menu">
+                        <div class="qr-ob-icon-option ${isIconActive('character')}" data-source="character">
+                            <i class="fa-solid fa-user"></i>
+                            <span>${translate('当前角色卡', 'qra_onboarding_char_card')}</span>
+                        </div>
+                        <div class="qr-ob-icon-option ${isIconActive('builtin')}" data-source="builtin">
+                            <i class="fa-solid fa-star-and-crescent"></i>
+                            <span>${translate('内置图标', 'qra_onboarding_builtin')}</span>
+                        </div>
+                        <div class="qr-ob-icon-option ${isIconActive('custom')}" data-source="custom">
+                            <i class="fa-solid fa-image"></i>
+                            <span>${translate('自定义图标', 'qra_onboarding_custom')}</span>
+                        </div>
+                    </div>
+                </div>
+                <label class="qr-ob-toggle-chip${isPanelGlass ? ' is-checked' : ''}" title="${translate('菜单毛玻璃效果', 'qra_card_panel_glass_title')}">
+                    <input type="checkbox" id="${Constants.ID_ONBOARDING_GLASS_CHECK}" ${isPanelGlass ? 'checked' : ''}>
+                    <span class="qr-ob-toggle-indicator" aria-hidden="true"></span>
+                    <span class="qr-ob-chip-label">${translate('毛玻璃', 'qra_tag_glass')}</span>
+                </label>
+                <label class="qr-ob-toggle-chip${isBlur ? ' is-checked' : ''}" title="${translate('聊天背景模糊效果', 'qra_card_backdrop_title')}">
+                    <input type="checkbox" id="${Constants.ID_ONBOARDING_BLUR_CHECK}" ${isBlur ? 'checked' : ''}>
+                    <span class="qr-ob-toggle-indicator" aria-hidden="true"></span>
+                    <span class="qr-ob-chip-label">${translate('聊天背景模糊', 'qra_onboarding_blur')}</span>
+                </label>
+            </div>
         </div>
-        <button id="${Constants.ID_ONBOARDING_BTN_DONE}" class="qr-ob-btn">
-            ${translate('完成设置', 'qra_onboarding_done')}
-        </button>
     `;
 
     // 插入到 menu 最上方
     menuContainer.insertBefore(header, menuContainer.firstChild);
+    enhanceSettingsSelects(header);
+    refreshPanelBgQuickPicks();
 
     // --- 绑定交互事件 ---
+    const abortCtrl = new AbortController();
 
-    // 1. 主题实时预览
+    // 1. 主题实时预览（水波纹过渡）
     const themeSelect = document.getElementById(Constants.ID_ONBOARDING_THEME_SELECT);
     themeSelect.addEventListener('change', (e) => {
-        settings.uiTheme = e.target.value;
-        applyThemeStyles(); // 立即应用 CSS 变量，无需保存即可预览
-        // 同时同步设置面板中的下拉框（如果存在）
-        const settingDd = document.getElementById(Constants.ID_UI_THEME_DROPDOWN);
-        if (settingDd) {
-            settingDd.value = settings.uiTheme;
-            settingDd.dispatchEvent(new Event('qr:sync'));
-        }
+        applyThemeWithRipple(e.target.value, {
+            afterFinish: () => syncAppearanceControls('onboarding'),
+        });
     });
 
-    // 1.5 图标来源切换
+    // 1.2 毛玻璃样式实时预览
+    const glassCheck = document.getElementById(Constants.ID_ONBOARDING_GLASS_CHECK);
+    glassCheck.addEventListener('change', (e) => {
+        settings.panelGlassEnabled = e.target.checked;
+        glassCheck.closest('.qr-ob-toggle-chip')?.classList.toggle('is-checked', settings.panelGlassEnabled);
+        applyThemeStyles();
+        syncAppearanceControls('onboarding');
+        saveSettings();
+    });
+
+    // 1.3 面板背景图选择（不设置 / 当前角色卡 / 自定义图片弹窗）
+    const panelBgBtn = document.getElementById(Constants.ID_ONBOARDING_PANEL_BG_BTN);
+    const panelBgMenu = document.getElementById(Constants.ID_ONBOARDING_PANEL_BG_MENU);
+
+    // 1.5 按钮图标来源切换
     const iconSourceBtn = document.getElementById(Constants.ID_ONBOARDING_ICON_SOURCE);
     const iconMenu = document.getElementById(Constants.ID_ONBOARDING_ICON_MENU);
 
-    // 切换下拉菜单显隐
-    iconSourceBtn.addEventListener('click', (e) => {
+    panelBgBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        iconMenu.classList.toggle('open');
+        toggleOnboardingPopover(panelBgBtn, panelBgMenu);
     });
 
-    // 各选项点击事件
+    panelBgMenu.querySelectorAll('.qr-ob-icon-option').forEach((option) => {
+        option.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const mode = option.dataset.bgMode;
+            closeAllOnboardingPopovers();
+
+            if (mode === Constants.PANEL_BG_MODES.CUSTOM) {
+                openPanelBgCustomModal();
+                return;
+            }
+
+            settings.panelBgMode = mode;
+            panelBgMenu.querySelectorAll('.qr-ob-icon-option').forEach((o) => o.classList.remove('active'));
+            option.classList.add('active');
+            applyThemeStyles();
+            syncAppearanceControls('onboarding');
+            saveSettings();
+        });
+    });
+
+    // 切换按钮图标下拉菜单显隐
+    iconSourceBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleOnboardingPopover(iconSourceBtn, iconMenu);
+    });
+
+    // 各图标选项点击事件
     iconMenu.querySelectorAll('.qr-ob-icon-option').forEach(option => {
         option.addEventListener('click', (e) => {
             e.stopPropagation();
             const source = option.dataset.source;
-            iconMenu.classList.remove('open');
+            closeAllOnboardingPopovers();
 
             if (source === 'custom') {
                 showCustomIconGuidance(menuContainer);
@@ -663,26 +808,31 @@ function renderOnboardingHeader(menuContainer, settings) {
         });
     });
 
-    // 点击菜单外部关闭下拉
-    menuContainer.addEventListener('click', (e) => {
+    // 点击其他区域关闭弹出下拉
+    document.addEventListener('click', (e) => {
         if (!iconSourceBtn.contains(e.target) && !iconMenu.contains(e.target)) {
             iconMenu.classList.remove('open');
         }
-    });
+        if (!panelBgBtn.contains(e.target) && !panelBgMenu.contains(e.target)) {
+            panelBgMenu.classList.remove('open');
+        }
+    }, { signal: abortCtrl.signal });
 
-    // 2. 模糊实时预览
+    window.addEventListener('resize', closeAllOnboardingPopovers, { signal: abortCtrl.signal, passive: true });
+
+    // 2. 聊天背景模糊实时预览
     const blurCheck = document.getElementById(Constants.ID_ONBOARDING_BLUR_CHECK);
     blurCheck.addEventListener('change', (e) => {
         settings.enableBackdrop = e.target.checked;
+        blurCheck.closest('.qr-ob-toggle-chip')?.classList.toggle('is-checked', settings.enableBackdrop);
         // 实时控制 backdrop 显隐
         const backdrop = sharedState.domElements.backdrop;
         if (backdrop) {
             if (settings.enableBackdrop) showBackdropTwoStage(backdrop);
             else hideBackdropImmediate(backdrop);
         }
-        // 同步设置面板
-        const settingCheck = document.getElementById(Constants.ID_BACKDROP_ENABLED_CHECKBOX);
-        if (settingCheck) settingCheck.checked = settings.enableBackdrop;
+        syncAppearanceControls('onboarding');
+        saveSettings();
     });
 
     // 3. 完成按钮
@@ -691,6 +841,24 @@ function renderOnboardingHeader(menuContainer, settings) {
         // 标记为已完成
         settings.firstTimeSetupPending = false;
         saveSettings(); // 保存最终结果
+        abortCtrl.abort();
+        closeAllOnboardingPopovers();
+        closeAllSettingsSelects();
+        destroySettingsSelects(header);
+        iconMenu.remove();
+        panelBgMenu.remove();
+
+        if (window.toastr) {
+            window.toastr.success(
+                translate('后续您可在【酒馆拓展页面--->QR助手--->UI主题】中再次进行调整。', 'qra_onboarding_done_toast'),
+                translate('设置已完成', 'qra_onboarding_complete_title'),
+                {
+                    timeOut: 5000,
+                    positionClass: 'toast-top-center',
+                    preventDuplicates: true,
+                },
+            );
+        }
 
         // 移除 Header 动画
         header.style.transition = 'opacity 0.2s';

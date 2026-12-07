@@ -2,7 +2,7 @@
 import * as Constants from './constants.js';
 import { sharedState } from './state.js';
 import { createMenuElement } from './ui.js';
-import { createSettingsHtml, createModalOverlayHtml, loadAndApplySettings, setupEventListeners, refreshUpdateUI, populateWhitelistManagementUI, updateTabGliderState, updateIconDisplay, updateBuiltinPreview, updateCharacterPreview, openSortModal, showAnnouncementModalIfNeeded, syncCombinedCheckbox } from './settings.js';
+import { createSettingsHtml, createModalOverlayHtml, loadAndApplySettings, setupEventListeners, refreshUpdateUI, populateWhitelistManagementUI, updateTabGliderState, updateIconDisplay, updateBuiltinPreview, updateCharacterPreview, openSortModal, showAnnouncementModalIfNeeded, syncCombinedCheckbox, applyThemeStyles, refreshPanelBgQuickPicks } from './settings.js';
 import { applyWhitelistDOMChanges, observeBarMutations } from './whitelist.js';
 import { setupEventListeners as setupMenuEvents, handleQuickReplyClick } from './events.js';
 import { Logger, LogCategory } from './logger.js';
@@ -21,6 +21,9 @@ const DEFAULT_SETTINGS = {
     whitelist: [],
     autoShrinkEnabled: false,
     uiTheme: Constants.UI_THEMES.LIGHT,
+    panelGlassEnabled: false, // 菜单面板本体毛玻璃效果（可叠加到所有主题）
+    panelBgMode: Constants.PANEL_BG_MODES.NONE, // 菜单面板背景图模式: none | character | custom
+    panelBgCustomUrl: '', // 菜单面板自定义背景图 URL
     enableBackdrop: false,
     migrated_from_v1: false, // 迁移状态标记
     hideWhitelistHelp: false, // 是否隐藏白名单页面的帮助说明
@@ -564,6 +567,13 @@ function performInitialization() {
                 if (settings && settings.iconType && typeof updateBuiltinPreview === 'function') {
                     updateBuiltinPreview(settings.iconType);
                 }
+                // 刷新面板外观与角色卡背景预览状态
+                if (typeof applyThemeStyles === 'function') {
+                    applyThemeStyles();
+                }
+                if (typeof refreshPanelBgQuickPicks === 'function') {
+                    refreshPanelBgQuickPicks();
+                }
             }, 50);
         });
     }
@@ -578,6 +588,8 @@ function handleChatLoaded() {
         updateIconDisplay();
         // 切换聊天时刷新角色卡预览
         updateCharacterPreview();
+        // 切换聊天时刷新菜单面板背景（当前角色卡模式）与迷你预览
+        applyThemeStyles();
     }, 500);
 }
 
