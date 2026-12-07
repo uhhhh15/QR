@@ -1,11 +1,12 @@
 // compat-twintail.js - 双马尾插件（JSR）零侵入旁路兼容模块
 // 未安装或未启用双马尾插件时，所有函数均在首个 DOM 检查即刻返回，不影响原有按钮生命周期。
 
+import { collectJsrScriptMetadata } from './jsr-utils.js';
+
 const TWINTAIL_DOM_BTN_ID = 'tt-qr-bar-btn';
 const TWINTAIL_SCRIPT_NAME_PREFIX = '双马尾插件';
 const TWINTAIL_LAUNCHER_BTN_NAME = '⚙ 双马尾插件';
 const TWINTAIL_LAUNCHER_BTN_KEYWORD = '双马尾';
-const JSR_DATA_KEY = 'tavern_helper';
 
 const savedDisplayMap = new WeakMap();
 
@@ -15,60 +16,6 @@ function getTwinTailDomButton() {
 
 function isTwinTailScriptName(scriptName) {
     return typeof scriptName === 'string' && scriptName.trim().startsWith(TWINTAIL_SCRIPT_NAME_PREFIX);
-}
-
-function flattenJsrScripts(items) {
-    if (!Array.isArray(items)) return [];
-    const res = [];
-    items.forEach((item) => {
-        if (!item) return;
-        if (item.type === 'folder' && Array.isArray(item.scripts)) res.push(...flattenJsrScripts(item.scripts));
-        else if (item.type === 'folder' && Array.isArray(item.value)) res.push(...flattenJsrScripts(item.value));
-        else if (item.type === 'script' && item.value) res.push(item.value);
-        else if (item.id) res.push(item);
-    });
-    return res;
-}
-
-function parseJsrData(data) {
-    if (!data) return null;
-    if (Array.isArray(data)) {
-        try {
-            return Object.fromEntries(data);
-        } catch {
-            return null;
-        }
-    }
-    return data;
-}
-
-function collectJsrScriptNames() {
-    const map = new Map();
-    const stContext = window.SillyTavern?.getContext?.();
-
-    const addList = (list) => {
-        flattenJsrScripts(list).forEach((script) => {
-            if (script?.id && script?.name) map.set(script.id, script.name);
-        });
-    };
-
-    const jsrSettings = stContext?.extensionSettings?.[JSR_DATA_KEY];
-    addList(jsrSettings?.script?.scripts || jsrSettings?.scripts);
-
-    try {
-        if (window.TavernHelper?.getLoadedPresetName && window.TavernHelper?.getPreset) {
-            const loadedName = window.TavernHelper.getLoadedPresetName();
-            const presetObj = window.TavernHelper.getPreset(loadedName);
-            addList(parseJsrData(presetObj?.extensions?.[JSR_DATA_KEY])?.scripts);
-        }
-    } catch {}
-
-    addList(parseJsrData(window.oai_settings?.extensions?.[JSR_DATA_KEY])?.scripts);
-
-    const charDataRaw = stContext?.characters?.[stContext.characterId]?.data?.extensions?.[JSR_DATA_KEY];
-    addList(parseJsrData(charDataRaw)?.scripts);
-
-    return map;
 }
 
 function findEnabledTwinTailScriptId() {
@@ -83,7 +30,7 @@ function findEnabledTwinTailScriptId() {
     }
     if (!enabledButtonsMap || typeof enabledButtonsMap !== 'object') return null;
 
-    const scriptNameMap = collectJsrScriptNames();
+    const { scriptNameMap } = collectJsrScriptMetadata();
 
     for (const scriptId of Object.keys(enabledButtonsMap)) {
         const buttons = enabledButtonsMap[scriptId];

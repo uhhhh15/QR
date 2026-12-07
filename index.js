@@ -32,6 +32,7 @@ const DEFAULT_SETTINGS = {
     builtinIconSize: 'match', // 内置图标大小：'match' = 与发送按钮保持一致, 或自定义数值 (em 单位)
     enableCustomSort: false, // 是否启用自定义排序模式
     groupOrder: { left: [], right: [] }, // 排序蓝图
+    groupOrderMigrationVersion: 0, // groupOrder 历史分组键一次性迁移版本
     enableAvatarRotation: false, // 控制头像是否在打开弹窗时旋转
     defaultQrButtonsDisabledOnce: false, // 是否已执行过"取消 Default 快速回复套 Buttons 勾选"
     menuCleanerPlacementApplied: false, // 是否已完成菜单精简器的默认排序注入（只注入一次，之后尊重用户拖动）
@@ -408,6 +409,57 @@ function ensureSettingsInitialized() {
             context.saveSettingsDebounced();
         }
     }
+
+    migrateGroupOrderIfNeeded(currentSettings, context);
+}
+
+// 一次性幂等迁移：将历史 groupOrder 中的 LWB-preset-* 在首次出现位置折叠为 LWB-preset-group，
+// 不改动 LWB-global-* 与 whitelist 配置。
+function migrateGroupOrderIfNeeded(settings, context) {
+    const currentVer = Number(settings?.groupOrderMigrationVersion) || 0;
+    if (currentVer >= Constants.GROUP_ORDER_MIGRATION_VERSION) return;
+
+    const order = settings.groupOrder;
+    const isLegacyPresetKey = (name) => typeof name === 'string'
+        && name.startsWith('LWB-preset-')
+        && name !== Constants.LWB_PRESET_GROUP_KEY;
+
+    if (order && (Array.isArray(order.left) || Array.isArray(order.right))) {
+        const leftArr = Array.isArray(order.left) ? order.left : [];
+        const rightArr = Array.isArray(order.right) ? order.right : [];
+        let hasUnifiedKey = leftArr.includes(Constants.LWB_PRESET_GROUP_KEY)
+            || rightArr.includes(Constants.LWB_PRESET_GROUP_KEY);
+
+        const foldColumn = (list) => {
+            const next = [];
+            const seenUnified = new Set();
+            for (const name of list) {
+                if (isLegacyPresetKey(name)) {
+                    if (!hasUnifiedKey) {
+                        hasUnifiedKey = true;
+                        next.push(Constants.LWB_PRESET_GROUP_KEY);
+                        seenUnified.add(Constants.LWB_PRESET_GROUP_KEY);
+                    }
+                    continue;
+                }
+                if (name === Constants.LWB_PRESET_GROUP_KEY) {
+                    if (seenUnified.has(name)) continue;
+                    seenUnified.add(name);
+                }
+                next.push(name);
+            }
+            return next;
+        };
+
+        if (Array.isArray(order.left)) order.left = foldColumn(leftArr);
+        if (Array.isArray(order.right)) order.right = foldColumn(rightArr);
+    }
+
+    settings.groupOrderMigrationVersion = Constants.GROUP_ORDER_MIGRATION_VERSION;
+    if (typeof context?.saveSettingsDebounced === 'function') {
+        context.saveSettingsDebounced();
+    }
+    Logger.info(LogCategory.SYSTEM, '已完成 groupOrder 历史预设分组迁移');
 }
 
 // 首次安装或升级后执行一次：取消 Default 快速回复套的 "Buttons" 勾选
@@ -510,6 +562,15 @@ function initializePlugin() {
         applyWhitelistDOMChanges();
         observeBarMutations();
 
+        // 监听小白X（LWB）总开关与循环任务模块开关变更，实时刷新白名单列表与菜单状态
+        document.addEventListener('xiaobaixEnabledChanged', handlePresetOrApiChanged);
+        document.addEventListener('change', (e) => {
+            const id = e.target?.id;
+            if (id === 'xiaobaix_enabled' || id === 'scheduled_tasks_enabled') {
+                handlePresetOrApiChanged();
+            }
+        });
+
         // 兼容 menu-cleaner：把小火箭纳入输入栏排序，默认排在发送按钮左侧
         syncRocketWithMenuCleaner();
 
@@ -607,6 +668,21 @@ function handlePersonaChanged() {
     applyThemeStyles();
 }
 
+let presetApiRefreshTimer = null;
+function handlePresetOrApiChanged() {
+    clearTimeout(presetApiRefreshTimer);
+    presetApiRefreshTimer = setTimeout(() => {
+        presetApiRefreshTimer = null;
+        if (window.quickReplyMenu?.applyWhitelistDOMChanges) {
+            window.quickReplyMenu.applyWhitelistDOMChanges();
+        }
+        if (document.getElementById('qrq-non-whitelisted-list')
+            && typeof window.quickReplyMenu?.populateWhitelistManagementUI === 'function') {
+            window.quickReplyMenu.populateWhitelistManagementUI();
+        }
+    }, 250);
+}
+
 function getOrCreateSettingsHost() {
     let settingsHost = document.getElementById(Constants.ID_SETTINGS_HOST);
     const qrContainer = document.getElementById('qr_container');
@@ -665,6 +741,15 @@ function getOrCreateSettingsHost() {
                 }
                 if (context.eventTypes.PERSONA_CHANGED) {
                     context.eventSource.on(context.eventTypes.PERSONA_CHANGED, handlePersonaChanged);
+                }
+                if (context.eventTypes.OAI_PRESET_CHANGED_AFTER) {
+                    context.eventSource.on(context.eventTypes.OAI_PRESET_CHANGED_AFTER, handlePresetOrApiChanged);
+                }
+                if (context.eventTypes.PRESET_CHANGED) {
+                    context.eventSource.on(context.eventTypes.PRESET_CHANGED, handlePresetOrApiChanged);
+                }
+                if (context.eventTypes.MAIN_API_CHANGED) {
+                    context.eventSource.on(context.eventTypes.MAIN_API_CHANGED, handlePresetOrApiChanged);
                 }
             } else {
                 setTimeout(waitForSillyTavernContext, 150);

@@ -14,6 +14,12 @@ export const ANNOUNCEMENT_ID = '';
 // 首次设置栏内容版本：每次改动 onboarding header 选项内容时 +1，老用户更新后会重新看到一次。
 export const ONBOARDING_HEADER_VERSION = 1;
 
+// LWB（小白X）预设任务统一视觉分组键（方案 D：仅视觉分组归并，白名单保持单任务 ID 不变）
+export const LWB_PRESET_GROUP_KEY = 'LWB-preset-group';
+
+// 自定义排序 groupOrder 历史分组键迁移版本：将旧 LWB-preset-* 折叠为 LWB-preset-group
+export const GROUP_ORDER_MIGRATION_VERSION = 1;
+
 // --- 开发者可配置的内置白名单 ---
 export const BUILTIN_WHITELIST = [
     'input_helper_toolbar',

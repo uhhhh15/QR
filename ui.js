@@ -950,34 +950,48 @@ function performAutoGrouping(leftRaw, rightRaw) {
     // 模式 1: 自定义排序 (双轨制 - 手动档)
     // ==========================================
     if (settings.enableCustomSort && settings.groupOrder) {
-        // 1. 将当前存活组放入 Map 以便提取
+        // 1. 将当前存活组放入 Map 以便提取（用数组容留左右两栏同名分组，避免后写覆盖吞组）
         const activeGroupsMap = new Map();
-        [...leftGroups, ...rightGroups].forEach(g => activeGroupsMap.set(g.name, g));
+        const pushActiveGroup = (group, isOriginallyLeft) => {
+            if (!activeGroupsMap.has(group.name)) {
+                activeGroupsMap.set(group.name, []);
+            }
+            activeGroupsMap.get(group.name).push({ group, isOriginallyLeft });
+        };
+        leftGroups.forEach(g => pushActiveGroup(g, true));
+        rightGroups.forEach(g => pushActiveGroup(g, false));
+
+        const takeActiveGroup = (name, preferLeft) => {
+            const entries = activeGroupsMap.get(name);
+            if (!entries || entries.length === 0) return null;
+            let idx = entries.findIndex(e => e.isOriginallyLeft === preferLeft);
+            if (idx === -1) idx = 0;
+            const [picked] = entries.splice(idx, 1);
+            if (entries.length === 0) activeGroupsMap.delete(name);
+            return picked.group;
+        };
 
         const finalLeftGroups = [];
         const finalRightGroups = [];
 
         // 2. 应对减少：依蓝图提取左侧（遇幽灵则跳过）
         (settings.groupOrder.left || []).forEach(name => {
-            if (activeGroupsMap.has(name)) {
-                finalLeftGroups.push(activeGroupsMap.get(name));
-                activeGroupsMap.delete(name);
-            }
+            const group = takeActiveGroup(name, true);
+            if (group) finalLeftGroups.push(group);
         });
 
         // 3. 应对减少：依蓝图提取右侧
         (settings.groupOrder.right || []).forEach(name => {
-            if (activeGroupsMap.has(name)) {
-                finalRightGroups.push(activeGroupsMap.get(name));
-                activeGroupsMap.delete(name);
-            }
+            const group = takeActiveGroup(name, false);
+            if (group) finalRightGroups.push(group);
         });
 
         // 4. 应对增多：安置未在蓝图中的孤儿分组
-        activeGroupsMap.forEach((group, name) => {
-            const isOriginallyLeft = leftGroups.some(g => g.name === name);
-            if (isOriginallyLeft) finalLeftGroups.push(group);
-            else finalRightGroups.push(group);
+        activeGroupsMap.forEach((entries) => {
+            entries.forEach(({ group, isOriginallyLeft }) => {
+                if (isOriginallyLeft) finalLeftGroups.push(group);
+                else finalRightGroups.push(group);
+            });
         });
 
         return {

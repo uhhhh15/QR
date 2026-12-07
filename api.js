@@ -2,9 +2,21 @@
 import * as Constants from './constants.js';
 import { Logger, LogCategory } from './logger.js';
 import { resolveTwinTailMenuLabel } from './compat-twintail.js';
+import { collectJsrScriptMetadata } from './jsr-utils.js';
 
-// 新版 JSR key
-const JSR_DATA_KEY = "tavern_helper";
+/**
+ * 判断小白X（LWB）及其循环任务模块当前是否处于启用状态。
+ * 兼容新旧版 LWB：仅当显式检测到关闭标记时返回 false，未知/极旧版默认放行。
+ * @param {*} stContext
+ * @returns {boolean}
+ */
+function isLwbTasksEnabled(stContext) {
+    if (window.isXiaobaixEnabled === false) return false;
+    const lwbSettings = stContext?.extensionSettings?.LittleWhiteBox;
+    if (lwbSettings?.enabled === false) return false;
+    if (lwbSettings?.tasks?.enabled === false) return false;
+    return true;
+}
 
 /**
  * 获取所有快速回复 (分类为：脚本工具类 vs 标准快速回复)
@@ -16,7 +28,7 @@ export function fetchQuickReplies() {
     const stContext = window.SillyTavern?.getContext();
     const finalScriptReplies = []; 
     const finalStandardReplies = []; 
-    const processedLabels = new Set();
+    const processedButtons = new Set();
 
     // [DEBUG] 检查 QR API 对象状态
     if (!window.quickReplyApi) {
@@ -60,7 +72,8 @@ export function fetchQuickReplies() {
                     setLink.set.qrList.forEach(qr => {
                         if (qr && !qr.isHidden && qr.label) {
                             const label = qr.label.trim();
-                            if (label && !processedLabels.has(label)) {
+                            const dedupKey = `QRV2::${setLink.set.name}::${label}`;
+                            if (label && !processedButtons.has(dedupKey)) {
                                 finalStandardReplies.push({
                                     setName: setLink.set.name,
                                     label,
@@ -69,7 +82,7 @@ export function fetchQuickReplies() {
                                     source: 'QuickReplyV2',
                                     scope: scope 
                                 });
-                                processedLabels.add(label);
+                                processedButtons.add(dedupKey);
                                 
                                 // [DEBUG] 成功捕获按钮
                                 // Logger.debug(LogCategory.API, `[QRV2] 捕获按钮: [${label}]`);
@@ -93,59 +106,11 @@ export function fetchQuickReplies() {
         if (typeof newApi === 'function') {
             Logger.debug(LogCategory.API, '开始获取 JSR 脚本按钮');
             const enabledButtonsMap = newApi();
-            const scriptNameMap = new Map();
-            const globalScriptIds = new Set();
-
-            const flatten = (items) => {
-                if (!Array.isArray(items)) return [];
-                const res = [];
-                items.forEach(item => {
-                    if (item.type === 'folder' && Array.isArray(item.scripts)) res.push(...item.scripts);
-                    else if (item.type === 'folder' && Array.isArray(item.value)) res.push(...item.value);
-                    else if (item.type === 'script' && item.value) res.push(item.value);
-                    else if (item.id) res.push(item);
-                });
-                return res;
-            };
-
-            const parseJsrData = (data) => {
-                if (!data) return null;
-                if (Array.isArray(data)) { try { return Object.fromEntries(data); } catch (e) { return null; } }
-                return data;
-            };
-
-            // A. Global
-            const jsrSettings = stContext?.extensionSettings?.[JSR_DATA_KEY];
-            const globalScripts = jsrSettings?.script?.scripts || jsrSettings?.scripts;
-            if (globalScripts) flatten(globalScripts).forEach(s => {
-                scriptNameMap.set(s.id, s.name);
-                globalScriptIds.add(s.id);
-            });
-
-            // B. Preset
-            if (window.TavernHelper?.getLoadedPresetName && window.TavernHelper?.getPreset) {
-                try {
-                    const loadedName = window.TavernHelper.getLoadedPresetName();
-                    const presetObj = window.TavernHelper.getPreset(loadedName);
-                    const jsrData = presetObj?.extensions?.[JSR_DATA_KEY];
-                    const scripts = parseJsrData(jsrData)?.scripts;
-                    if (scripts) flatten(scripts).forEach(s => {
-                        scriptNameMap.set(s.id, s.name);
-                        globalScriptIds.add(s.id);
-                    });
-                } catch (e) {}
-            }
-            const presetData = window.oai_settings?.extensions?.[JSR_DATA_KEY];
-            const presetScripts = parseJsrData(presetData)?.scripts;
-            if (presetScripts) flatten(presetScripts).forEach(s => {
-                scriptNameMap.set(s.id, s.name);
-                globalScriptIds.add(s.id);
-            });
-
-            // C. Character
-            const charDataRaw = stContext?.characters?.[stContext.characterId]?.data?.extensions?.[JSR_DATA_KEY];
-            const charScripts = parseJsrData(charDataRaw)?.scripts;
-            if (charScripts) flatten(charScripts).forEach(s => scriptNameMap.set(s.id, s.name));
+            const hasEnabledButtons = enabledButtonsMap && typeof enabledButtonsMap === 'object'
+                && Object.values(enabledButtonsMap).some(arr => Array.isArray(arr) && arr.length > 0);
+            const { scriptNameMap, scriptScopeMap } = hasEnabledButtons
+                ? collectJsrScriptMetadata()
+                : { scriptNameMap: new Map(), scriptScopeMap: new Map() };
 
             // 处理按钮
             for (const script_id in enabledButtonsMap) {
@@ -153,11 +118,12 @@ export function fetchQuickReplies() {
                 if (!Array.isArray(enabledButtonsMap[script_id])) continue;
 
                 enabledButtonsMap[script_id].forEach(btn => {
-                    const scriptName = scriptNameMap.get(script_id) || 'JS Script';
+                    const rawName = scriptNameMap.get(script_id);
+                    const scriptName = rawName || `JS Script (${String(script_id).slice(0, 6)})`;
+                    const scope = scriptScopeMap.get(script_id) || 'character';
                     const label = resolveTwinTailMenuLabel(scriptName, btn.button_name?.trim());
-                    if (label && !processedLabels.has(label)) {
-                        const isGlobal = globalScriptIds.has(script_id);
-
+                    const dedupKey = `JSR::${scriptName}::${label}`;
+                    if (label && !processedButtons.has(dedupKey)) {
                         finalScriptReplies.push({
                             setName: scriptName,
                             label: label,
@@ -166,9 +132,9 @@ export function fetchQuickReplies() {
                             isApiBased: true,
                             buttonId: btn.button_id,
                             scriptId: script_id,
-                            scope: isGlobal ? 'global' : 'character'
+                            scope: scope
                         });
-                        processedLabels.add(label);
+                        processedButtons.add(dedupKey);
                     }
                 });
             }
@@ -178,7 +144,7 @@ export function fetchQuickReplies() {
     }
 
     // 3. LittleWhiteBox (XBTasks Only) -> 归入 Scripts
-    if (window.XBTasks) {
+    if (window.XBTasks && isLwbTasksEnabled(stContext)) {
         try {
             let lwbTasks = null;
 
@@ -207,20 +173,29 @@ export function fetchQuickReplies() {
 
                     // 获取当前角色名称（仅当 scope 为 character 时需要）
                     let charName = "Character";
-                    if (scope === 'character' && stContext?.characterId) {
-                        charName = stContext.characters[stContext.characterId]?.name || "Character";
+                    const hasCharId = stContext?.characterId !== undefined && stContext?.characterId !== null;
+                    if (scope === 'character' && hasCharId) {
+                        charName = stContext.characters?.[stContext.characterId]?.name || "Character";
                     }
 
                     tasks.forEach(t => {
                         // 增加 t.buttonActivated 检查，确保只获取配置了"按钮激活"的任务
                         if (t && !t.disabled && t.name && t.buttonActivated) {
                             const label = t.name.trim();
-                            if (label && !processedLabels.has(label)) {
+                            const dedupKey = `LWB::${label}`;
+                            if (label && !processedButtons.has(dedupKey)) {
 
-                                // 逻辑修改：如果是角色任务，setName 设为角色名（用于菜单视觉分组）
-                                // 并标记 isLwbCharSet（用于设置界面合并）
+                                // 方案 D（视觉分组与白名单粒度解耦）：
+                                // - 角色任务：沿用当前角色名归组（isLwbCharSet = true），白名单保持 LWB::Character_Set。
+                                // - 预设任务：统一使用固定内部键 LWB-preset-group 合并为同一视觉分组；
+                                //   注意此处有意保持单任务白名单粒度（LWB::preset::<taskId>），暂不改动 whitelist.js
+                                //   （虽与整组白名单规范不完全一致，但改白名单风险较高，且保持现状可 100% 兼容老用户配置）。
+                                // - 全局任务：LWB 单任务仅对应单个按钮且全局任务常来源各异，保持 1 任务 1 分组不变。
                                 const isCharSet = scope === 'character';
-                                const finalSetName = isCharSet ? charName : `LWB-${scope}-${t.name}`;
+                                const isPresetSet = scope === 'preset';
+                                const finalSetName = isCharSet
+                                    ? charName
+                                    : (isPresetSet ? Constants.LWB_PRESET_GROUP_KEY : `LWB-${scope}-${t.name}`);
 
                                 finalScriptReplies.push({
                                     setName: finalSetName,
@@ -233,7 +208,7 @@ export function fetchQuickReplies() {
                                     scope: scope, // 保持统一命名
                                     isLwbCharSet: isCharSet // 新增标记
                                 });
-                                processedLabels.add(label);
+                                processedButtons.add(dedupKey);
                             }
                         }
                     });
@@ -304,7 +279,9 @@ export function getThirdPartyRegistry() {
 }
 
 export async function triggerQuickReply(setName, label) {
-    if (window.quickReplyApi) await window.quickReplyApi.executeQuickReply(setName, label);
+    if (window.quickReplyApi && window.quickReplyApi.settings?.isEnabled !== false) {
+        await window.quickReplyApi.executeQuickReply(setName, label);
+    }
 }
 
 export async function triggerJsRunnerScript(replyData) {
@@ -315,6 +292,11 @@ export async function triggerJsRunnerScript(replyData) {
 }
 
 export async function triggerLwbTask(taskName) {
+    const stContext = window.SillyTavern?.getContext?.();
+    if (!isLwbTasksEnabled(stContext)) {
+        Logger.info(LogCategory.API, '小白X或其循环任务已禁用，已拦截任务触发', { taskName });
+        return;
+    }
     if (typeof window.xbqte === 'function') await window.xbqte(taskName);
 }
 

@@ -1263,8 +1263,11 @@ export function populateWhitelistManagementUI() {
         else if (id.startsWith('QRV2::')) source = 'QuickReplyV2';
         else if (id.startsWith('LWB::')) {
             source = 'LittleWhiteBox';
-            // 针对 LWB 保持 ID 解析逻辑以确保准确性
-            scope = id.split('::')[1]; // LWB::{scope}::{taskId}
+            // 优先使用 api.js 传来的 savedScope；仅当缺省时才回退解析 ID
+            if (!savedScope) {
+                const parsedScope = id.split('::')[1]; // LWB::{scope}::{taskId} 或 LWB::Character_Set
+                scope = parsedScope === 'Character_Set' ? 'character' : (parsedScope || 'global');
+            }
         }
         else if (id === 'pt-wb-common-button' || id === 'zero-preset-btn') {
             source = 'RawDomElement';
@@ -3345,10 +3348,11 @@ function scanAllMemoryForButtons() {
     if (window.XBTasks) {
         const getTasks = (source) => Array.isArray(source) ? source : [];
         getTasks(window.XBTasks.global).forEach(t => { if (t.name) addBtn(`LWB-global-${t.name}`, t.name.trim()); });
-        getTasks(window.XBTasks.preset).forEach(t => { if (t.name) addBtn(`LWB-preset-${t.name}`, t.name.trim()); });
+        getTasks(window.XBTasks.preset).forEach(t => { if (t.name) addBtn(Constants.LWB_PRESET_GROUP_KEY, t.name.trim()); });
 
         let currentCharName = "Character";
-        if (stContext?.characterId && stContext.characters) {
+        const hasCharId = stContext?.characterId !== undefined && stContext?.characterId !== null;
+        if (hasCharId && stContext.characters) {
             currentCharName = stContext.characters[stContext.characterId]?.name || "Character";
         }
         getTasks(window.XBTasks.character).forEach(t => { if (t.name) addBtn(currentCharName, t.name.trim()); });
@@ -3359,10 +3363,13 @@ function scanAllMemoryForButtons() {
         stContext.characters.forEach(char => {
             const exts = char.data?.extensions || {};
 
-            // 挖掘其他角色的 LWB 任务
-            if (Array.isArray(exts.XBTasks)) {
-                exts.XBTasks.forEach(t => {
-                    if (t.name) addBtn(char.name, t.name.trim());
+            // 挖掘其他角色的 LWB 任务（同时兼容新版 xiaobaix-tasks.tasks 与旧版 XBTasks）
+            const lwbCharTasks = Array.isArray(exts['xiaobaix-tasks']?.tasks)
+                ? exts['xiaobaix-tasks'].tasks
+                : (Array.isArray(exts.XBTasks) ? exts.XBTasks : null);
+            if (lwbCharTasks) {
+                lwbCharTasks.forEach(t => {
+                    if (t?.name) addBtn(char.name, t.name.trim());
                 });
             }
 
@@ -3385,6 +3392,19 @@ function scanAllMemoryForButtons() {
     }
 
     return resultMap;
+}
+
+function getCurrentOpenAiPresetName() {
+    try {
+        const stContext = window.SillyTavern?.getContext?.();
+        if (stContext?.mainApi && stContext.mainApi !== 'openai') return '';
+        const pmName = stContext?.getPresetManager?.('openai')?.getSelectedPresetName?.();
+        if (pmName) return String(pmName).trim();
+        const thName = window.TavernHelper?.getLoadedPresetName?.();
+        return thName ? String(thName).trim() : '';
+    } catch {
+        return '';
+    }
 }
 
 // --- 替换原有的 renderSortLists 方法 ---
@@ -3465,9 +3485,13 @@ function renderSortLists(settings) {
 
             // LWB分组统一加前缀以匹配白名单显示
             let displayName = name;
+            const isLwbPresetGroup = name === Constants.LWB_PRESET_GROUP_KEY;
             const isLwbActive = groupItems.some(item => item.source === 'LittleWhiteBox');
 
-            if (isLwbActive) {
+            if (isLwbPresetGroup) {
+                const presetName = isActive ? getCurrentOpenAiPresetName() : '';
+                displayName = presetName ? `小白X-预设 (${presetName})` : '小白X-预设';
+            } else if (isLwbActive) {
                 const firstLwbItem = groupItems.find(item => item.source === 'LittleWhiteBox');
                 if (firstLwbItem.isLwbCharSet) {
                     displayName = `小白X-${name}`;
@@ -3487,7 +3511,7 @@ function renderSortLists(settings) {
             headerEl.innerHTML = `
                 <div style="display:flex; align-items:center; flex:1; overflow:hidden;">
                     <i class="fa-solid fa-grip-lines qr-sort-drag-handle"></i>
-                    <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:bold;">${displayName}</span>
+                    <span style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:bold;">${escapeUpdateHtml(displayName)}</span>
                     ${itemCount}
                 </div>
                 ${delBtnHtml}
