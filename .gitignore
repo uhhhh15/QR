@@ -1,0 +1,21 @@
+# Local documentation, notes, and logs
+*.md
+*.markdown
+*.txt
+*.log
+
+# Local process/test scripts (runtime JavaScript source remains tracked)
+*.ps1
+*.py
+*.sh
+*.bat
+*.cmd
+
+# Test artifacts
+coverage/
+test-results/
+playwright-report/
+
+# OS/editor files
+.DS_Store
+Thumbs.db
