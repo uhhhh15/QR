@@ -272,6 +272,7 @@ function openMenu(instance) {
     if (instance.select.disabled) return;
 
     openInstance = instance;
+    document.dispatchEvent(new CustomEvent('qr:custom-select-open', { detail: { select: instance.select } }));
     instance.menu.hidden = false;
     instance.menu.classList.add('is-open');
     instance.wrapper.classList.add('is-open');
@@ -316,7 +317,19 @@ function createOptionElement(instance, option, index) {
     optionEl.className = 'qr-custom-select-option';
     optionEl.setAttribute('role', 'option');
     optionEl.dataset.index = String(index);
-    optionEl.textContent = getOptionLabel(option);
+
+    const visualEl = document.createElement('span');
+    visualEl.className = 'qr-custom-select-visual';
+    visualEl.setAttribute('aria-hidden', 'true');
+    visualEl.hidden = true;
+
+    const labelEl = document.createElement('span');
+    labelEl.className = 'qr-custom-select-option-label';
+    labelEl.textContent = getOptionLabel(option);
+
+    optionEl.append(visualEl, labelEl);
+    optionEl._visualEl = visualEl;
+    optionEl._labelEl = labelEl;
     optionEl._nativeOption = option;
 
     const isDisabled = () => isOptionDisabled(instance.select, option);
@@ -394,9 +407,23 @@ function destroyInstance(instance) {
     instances.delete(instance.select);
 }
 
+function applyOptionVisual(renderer, visualEl, option, isTrigger) {
+    if (!visualEl) return;
+    if (typeof renderer !== 'function' || !option) {
+        visualEl.hidden = true;
+        if (visualEl.childNodes.length) visualEl.textContent = '';
+        return;
+    }
+    const rendered = renderer(visualEl, option, { isTrigger });
+    visualEl.hidden = !rendered;
+    if (!rendered && visualEl.childNodes.length) {
+        visualEl.textContent = '';
+    }
+}
+
 function syncInstance(instance, rebuild = false) {
     if (!instance) return;
-    const { select, wrapper, trigger, valueEl } = instance;
+    const { select, wrapper, trigger, triggerVisualEl, valueEl } = instance;
     if (!select.isConnected) {
         destroyInstance(instance);
         return;
@@ -412,7 +439,9 @@ function syncInstance(instance, rebuild = false) {
     const selectedIndex = select.selectedIndex;
     const selectedOption = selectedIndex >= 0 ? options[selectedIndex] : null;
     const labelText = selectedOption ? getOptionLabel(selectedOption) : '';
+    const visualRenderer = typeof select._qrVisualRenderer === 'function' ? select._qrVisualRenderer : null;
 
+    applyOptionVisual(visualRenderer, triggerVisualEl, selectedOption, true);
     valueEl.textContent = labelText;
     trigger.title = labelText;
 
@@ -436,9 +465,14 @@ function syncInstance(instance, rebuild = false) {
         if (!opt) return;
 
         const optLabel = getOptionLabel(opt);
-        if (optionEl.textContent !== optLabel) {
+        if (optionEl._labelEl) {
+            if (optionEl._labelEl.textContent !== optLabel) {
+                optionEl._labelEl.textContent = optLabel;
+            }
+        } else if (optionEl.textContent !== optLabel) {
             optionEl.textContent = optLabel;
         }
+        applyOptionVisual(visualRenderer, optionEl._visualEl, opt, false);
 
         const disabled = isOptionDisabled(select, opt);
         const selected = index === selectedIndex;
@@ -761,9 +795,14 @@ function createInstance(select) {
     trigger.setAttribute('aria-controls', listId);
     trigger.setAttribute('aria-autocomplete', 'none');
 
+    const triggerVisualEl = document.createElement('span');
+    triggerVisualEl.className = 'qr-custom-select-visual';
+    triggerVisualEl.setAttribute('aria-hidden', 'true');
+    triggerVisualEl.hidden = true;
+
     const valueEl = document.createElement('span');
     valueEl.className = 'qr-custom-select-value';
-    trigger.appendChild(valueEl);
+    trigger.append(triggerVisualEl, valueEl);
 
     const menu = document.createElement('div');
     menu.id = listId;
@@ -776,6 +815,7 @@ function createInstance(select) {
         select,
         wrapper,
         trigger,
+        triggerVisualEl,
         valueEl,
         menu,
         optionElements: [],
@@ -886,4 +926,17 @@ export function destroySettingsSelects(root) {
         const instance = instances.get(select);
         if (instance) destroyInstance(instance);
     });
+}
+
+export function setSelectVisualRenderer(select, renderer) {
+    if (!select) return;
+    if (typeof renderer === 'function') {
+        select._qrVisualRenderer = renderer;
+    } else {
+        delete select._qrVisualRenderer;
+    }
+    const instance = instances.get(select);
+    if (instance) {
+        syncInstance(instance, false);
+    }
 }

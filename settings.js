@@ -9,6 +9,7 @@ import { Logger, LogLevel, LogCategory } from './logger.js';
 import { translate, getCurrentLocale } from '../../../i18n.js';
 import { user_avatar } from '../../../personas.js';
 import { helpDocs, announcementDocs } from './dict.js';
+import { setSelectVisualRenderer } from './custom-select.js';
 
 // 同步原版 Quick Reply v2 "合并按钮" 开关状态到我们的面板
 export function syncCombinedCheckbox() {
@@ -376,63 +377,185 @@ const VISUAL_THUMB_CLASS = {
     option: 'qr-ob-icon-thumb',
     chip: 'qr-ob-bg-avatar',
     settings: 'qr-panel-bg-menu-thumb',
+    trigger: 'qr-panel-bg-trigger-avatar',
+    select: 'qr-custom-select-thumb',
 };
 
+function sanitizeVisualImageUrl(rawUrl) {
+    if (typeof rawUrl !== 'string') return '';
+    const trimmed = rawUrl.trim();
+    if (!trimmed || /[\r\n<>]/.test(trimmed)) return '';
+    if (!/^(https?:\/\/|\/|\.\/|characters\/|data:image\/|blob:)/i.test(trimmed)) return '';
+    return trimmed;
+}
+
+function createFallbackIconEl(iconClass) {
+    const icon = document.createElement('i');
+    icon.className = `fa-solid ${iconClass}`;
+    icon.setAttribute('aria-hidden', 'true');
+    return icon;
+}
+
+function renderVisualElement(container, { imageUrl = '', isAvatar = true, fallbackIcon = 'fa-image', variant = 'option', html = '' } = {}) {
+    if (!container) return;
+
+    const safeUrl = sanitizeVisualImageUrl(imageUrl);
+    if (safeUrl) {
+        const cls = VISUAL_THUMB_CLASS[variant] || VISUAL_THUMB_CLASS.option;
+        const fullCls = `${cls}${isAvatar ? '' : ' is-contain'}`;
+        const existing = container.firstElementChild;
+        if (existing?.tagName === 'IMG'
+            && existing.dataset.qrSrc === safeUrl
+            && existing.className === fullCls
+            && container.childElementCount === 1) {
+            return;
+        }
+
+        container.textContent = '';
+        const img = document.createElement('img');
+        img.className = fullCls;
+        img.src = safeUrl;
+        img.dataset.qrSrc = safeUrl;
+        img.alt = '';
+        img.loading = 'lazy';
+        img.addEventListener('error', () => {
+            if (!container.isConnected || container.firstElementChild !== img) return;
+            container.textContent = '';
+            container.appendChild(createFallbackIconEl(fallbackIcon));
+        }, { once: true });
+        container.appendChild(img);
+        return;
+    }
+
+    if (html) {
+        if (container.innerHTML !== html) container.innerHTML = html;
+        return;
+    }
+
+    const expectedClass = `fa-solid ${fallbackIcon}`;
+    const existing = container.firstElementChild;
+    if (existing?.tagName === 'I' && existing.className === expectedClass && container.childElementCount === 1) {
+        return;
+    }
+    container.textContent = '';
+    container.appendChild(createFallbackIconEl(fallbackIcon));
+}
+
 function buildVisualThumbHtml(url, variant = 'option', isAvatar = true) {
-    const src = String(url || '').trim();
+    const src = sanitizeVisualImageUrl(url);
     if (!src) return '';
     const cls = VISUAL_THUMB_CLASS[variant] || VISUAL_THUMB_CLASS.option;
     return `<img class="${cls}${isAvatar ? '' : ' is-contain'}" src="${escapeUpdateHtml(src)}" alt="" loading="lazy">`;
 }
 
-// 生成「按钮图标」某一来源的图标标记
-export function buildIconSourceVisualHtml(settings = null, source = 'builtin', variant = 'option') {
+function resolveIconSourceVisualSpec(settings = null, source = 'builtin', charInfo = null, userInfo = null) {
     const s = settings || getQRSettings();
     if (source === 'character') {
-        const info = getCurrentCharacterBackgroundInfo();
-        return buildVisualThumbHtml(info.thumbUrl || info.url, variant) || '<i class="fa-solid fa-user"></i>';
+        const info = charInfo || getCurrentCharacterBackgroundInfo();
+        return { imageUrl: info?.thumbUrl || info?.url || '', isAvatar: true, fallbackIcon: 'fa-user' };
     }
     if (source === 'user') {
-        const info = getCurrentUserAvatarInfo();
-        return buildVisualThumbHtml(info.thumbUrl || info.url, variant) || '<i class="fa-solid fa-circle-user"></i>';
+        const info = userInfo || getCurrentUserAvatarInfo();
+        return { imageUrl: info?.thumbUrl || info?.url || '', isAvatar: true, fallbackIcon: 'fa-circle-user' };
     }
     if (source === 'custom') {
-        return buildVisualThumbHtml(s.customIconUrl, variant, false) || '<i class="fa-solid fa-image"></i>';
+        return { imageUrl: s.customIconUrl || '', isAvatar: false, fallbackIcon: 'fa-image' };
     }
     if (s.iconType === Constants.ICON_TYPES.FONTAWESOME && s.faIconCode) {
-        return s.faIconCode;
+        return { html: s.faIconCode, fallbackIcon: 'fa-star-and-crescent' };
     }
     const type = getSelectedBuiltinIconType(s);
-    return `<i class="fa-solid ${Constants.ICON_CLASS_MAP[type] || 'fa-star-and-crescent'}"></i>`;
+    return { fallbackIcon: Constants.ICON_CLASS_MAP[type] || 'fa-star-and-crescent' };
+}
+
+function resolvePanelBgVisualSpec(mode, settings = null, charInfo = null, userInfo = null) {
+    const s = settings || getQRSettings();
+    if (mode === Constants.PANEL_BG_MODES.CHARACTER) {
+        const info = charInfo || getCurrentCharacterBackgroundInfo();
+        return { imageUrl: info?.thumbUrl || info?.url || '', isAvatar: true, fallbackIcon: 'fa-user' };
+    }
+    if (mode === Constants.PANEL_BG_MODES.USER) {
+        const info = userInfo || getCurrentUserAvatarInfo();
+        return { imageUrl: info?.thumbUrl || info?.url || '', isAvatar: true, fallbackIcon: 'fa-circle-user' };
+    }
+    if (mode === Constants.PANEL_BG_MODES.CUSTOM) {
+        return { imageUrl: s.panelBgCustomUrl || '', isAvatar: false, fallbackIcon: 'fa-link' };
+    }
+    return { fallbackIcon: 'fa-image' };
+}
+
+// 生成「按钮图标」某一来源的图标标记
+export function buildIconSourceVisualHtml(settings = null, source = 'builtin', variant = 'option') {
+    const spec = resolveIconSourceVisualSpec(settings, source);
+    if (spec.imageUrl) {
+        return buildVisualThumbHtml(spec.imageUrl, variant, spec.isAvatar) || `<i class="fa-solid ${spec.fallbackIcon}"></i>`;
+    }
+    if (spec.html) return spec.html;
+    return `<i class="fa-solid ${spec.fallbackIcon}"></i>`;
 }
 
 // 生成「面板背景」某一模式的视觉标记
 export function buildPanelBgVisualHtml(mode, settings = null, variant = 'option', charInfo = null, userInfo = null) {
-    const s = settings || getQRSettings();
-    if (mode === Constants.PANEL_BG_MODES.CHARACTER) {
-        const info = charInfo || getCurrentCharacterBackgroundInfo();
-        return buildVisualThumbHtml(info?.thumbUrl || info?.url, variant) || '<i class="fa-solid fa-user"></i>';
+    const spec = resolvePanelBgVisualSpec(mode, settings, charInfo, userInfo);
+    if (spec.imageUrl) {
+        return buildVisualThumbHtml(spec.imageUrl, variant, spec.isAvatar) || `<i class="fa-solid ${spec.fallbackIcon}"></i>`;
     }
-    if (mode === Constants.PANEL_BG_MODES.USER) {
-        const info = userInfo || getCurrentUserAvatarInfo();
-        return buildVisualThumbHtml(info?.thumbUrl || info?.url, variant) || '<i class="fa-solid fa-circle-user"></i>';
+    return `<i class="fa-solid ${spec.fallbackIcon}"></i>`;
+}
+
+// 为设置页「按钮图标」页签的自定义下拉框注入实时头像 / 内置图标 / 自定义图标缩略图
+function setupIconSelectVisuals() {
+    const sourceSelect = document.getElementById(Constants.ID_ICON_SOURCE_SELECT);
+    if (sourceSelect) {
+        setSelectVisualRenderer(sourceSelect, (visualEl, option) => {
+            const spec = resolveIconSourceVisualSpec(getQRSettings(), option.value);
+            renderVisualElement(visualEl, { ...spec, variant: 'select' });
+            return true;
+        });
     }
-    if (mode === Constants.PANEL_BG_MODES.CUSTOM) {
-        return buildVisualThumbHtml(s.panelBgCustomUrl, variant, false) || '<i class="fa-solid fa-link"></i>';
+
+    const builtinSelect = document.getElementById(Constants.ID_BUILTIN_DROPDOWN);
+    if (builtinSelect) {
+        setSelectVisualRenderer(builtinSelect, (visualEl, option) => {
+            const iconClass = Constants.ICON_CLASS_MAP[option.value];
+            if (!iconClass) return false;
+            renderVisualElement(visualEl, { fallbackIcon: iconClass, variant: 'select' });
+            return true;
+        });
     }
-    return '<i class="fa-solid fa-image"></i>';
+
+    const customSelect = document.getElementById(Constants.ID_CUSTOM_DROPDOWN);
+    if (customSelect) {
+        setSelectVisualRenderer(customSelect, (visualEl, option) => {
+            if (!option.value) return false;
+            renderVisualElement(visualEl, {
+                imageUrl: option.value,
+                isAvatar: false,
+                fallbackIcon: 'fa-image',
+                variant: 'select',
+            });
+            return true;
+        });
+    }
 }
 
 // 同步首次设置栏「按钮图标」下拉菜单：选中态 + 每个选项的真实图标
 export function syncOnboardingIconMenu(settings = null) {
     const s = settings || getQRSettings();
     const source = getIconSourceKey(s);
+    const charInfo = getCurrentCharacterBackgroundInfo();
+    const userInfo = getCurrentUserAvatarInfo();
 
     const chipBtn = document.getElementById(Constants.ID_ONBOARDING_ICON_SOURCE);
     if (chipBtn) {
         chipBtn.dataset.iconSource = source;
         const chipVisual = chipBtn.querySelector('.qr-ob-chip-visual');
-        if (chipVisual) chipVisual.innerHTML = buildIconSourceVisualHtml(s, source, 'chip');
+        if (chipVisual) {
+            renderVisualElement(chipVisual, {
+                ...resolveIconSourceVisualSpec(s, source, charInfo, userInfo),
+                variant: 'chip',
+            });
+        }
     }
 
     const menu = document.getElementById(Constants.ID_ONBOARDING_ICON_MENU);
@@ -443,15 +566,21 @@ export function syncOnboardingIconMenu(settings = null) {
             opt.classList.toggle('active', isActive);
             opt.setAttribute('aria-checked', String(isActive));
             const visual = opt.querySelector('.qr-ob-icon-visual');
-            if (visual) visual.innerHTML = buildIconSourceVisualHtml(s, optSource, 'option');
+            if (visual) {
+                renderVisualElement(visual, {
+                    ...resolveIconSourceVisualSpec(s, optSource, charInfo, userInfo),
+                    variant: 'option',
+                });
+            }
         });
     }
 
     const builtinMenu = document.getElementById(Constants.ID_ONBOARDING_ICON_BUILTIN_MENU);
     if (builtinMenu) {
-        const activeType = getSelectedBuiltinIconType(s);
+        // 仅当当前生效来源就是内置图标时才勾选对应项，避免与一级菜单同时出现两个勾选态
+        const activeType = source === 'builtin' ? getSelectedBuiltinIconType(s) : '';
         builtinMenu.querySelectorAll('[data-builtin-icon]').forEach((item) => {
-            const isActive = item.dataset.builtinIcon === activeType;
+            const isActive = Boolean(activeType) && item.dataset.builtinIcon === activeType;
             item.classList.toggle('active', isActive);
             item.setAttribute('aria-checked', String(isActive));
         });
@@ -471,7 +600,10 @@ export function syncOnboardingAppearanceMenus(settings = null) {
             opt.classList.toggle('active', opt.dataset.bgMode === bgMode);
             const visual = opt.querySelector('.qr-ob-icon-visual');
             if (visual) {
-                visual.innerHTML = buildPanelBgVisualHtml(opt.dataset.bgMode, s, 'option', charInfo, userInfo);
+                renderVisualElement(visual, {
+                    ...resolvePanelBgVisualSpec(opt.dataset.bgMode, s, charInfo, userInfo),
+                    variant: 'option',
+                });
             }
         });
     }
@@ -479,13 +611,15 @@ export function syncOnboardingAppearanceMenus(settings = null) {
     syncOnboardingIconMenu(s);
 }
 
-// 同步设置页「按钮图标」页签的来源下拉与对应面板（在首次设置栏切换图标来源后也要保持一致）
+// 同步设置页「按钮图标」页签的来源下拉、内置/自定义下拉与对应面板（双向保持一致）
 function syncIconSourcePanel(settings) {
     const sourceSelect = document.getElementById(Constants.ID_ICON_SOURCE_SELECT);
     if (!sourceSelect) return;
 
     const key = getIconSourceKey(settings);
     if (sourceSelect.value !== key) sourceSelect.value = key;
+    // 始终通知自定义下拉框刷新文案与左侧真实头像/内置图标
+    sourceSelect.dispatchEvent(new Event('qr:sync'));
 
     [
         ['builtin', Constants.ID_PANEL_BUILTIN],
@@ -496,7 +630,28 @@ function syncIconSourcePanel(settings) {
         document.getElementById(panelId)?.classList.toggle('active', panelKey === key);
     });
 
-    updateBuiltinPreview(getSelectedBuiltinIconType(settings));
+    const builtinType = getSelectedBuiltinIconType(settings);
+    const ddBuiltin = document.getElementById(Constants.ID_BUILTIN_DROPDOWN);
+    if (ddBuiltin) {
+        if (ddBuiltin.value !== builtinType) ddBuiltin.value = builtinType;
+        ddBuiltin.dispatchEvent(new Event('qr:sync'));
+    }
+    updateBuiltinPreview(builtinType);
+
+    const ddCustom = document.getElementById(Constants.ID_CUSTOM_DROPDOWN);
+    if (ddCustom) {
+        const targetCustomUrl = settings.customIconUrl || '';
+        if (ddCustom.value !== targetCustomUrl) ddCustom.value = targetCustomUrl;
+        ddCustom.dispatchEvent(new Event('qr:sync'));
+    }
+
+    if (key === 'character') {
+        updateCharacterPreview();
+    } else if (key === 'user') {
+        updateUserPreview();
+    } else if (key === 'custom') {
+        updateCustomPreview(settings.customIconUrl || '');
+    }
 }
 
 // 校验并安全转义背景图 URL，防止注入破坏 CSS 变量
@@ -1286,6 +1441,7 @@ export function loadAndApplySettings() {
     }
 
     applyThemeStyles();
+    setupIconSelectVisuals();
     syncAppearanceControls('init');
 
     // 初始化滑块位置
@@ -1586,8 +1742,9 @@ export function setupEventListeners() {
                 if (!settings.customIconUrl && settings.savedCustomIcons?.length > 0) {
                     settings.customIconUrl = settings.savedCustomIcons[0].url;
                     const dd = document.getElementById(Constants.ID_CUSTOM_DROPDOWN);
-                    if(dd) dd.value = settings.customIconUrl;
+                    if (dd) dd.value = settings.customIconUrl;
                 }
+                updateCustomPreview(settings.customIconUrl || '');
             } else if (isCharacter) {
                 // 切换前保存当前内置图标快照（如果当前是内置图标模式）
                 if (isBuiltinIcon(settings.iconType)) {
@@ -1864,12 +2021,14 @@ export function refreshPanelBgQuickPicks() {
     renderQuickPickChips(document.getElementById(Constants.ID_PANEL_BG_QUICK_PICKS), selectBgUrl);
 }
 
-export function getPanelBgModeMeta(mode, bgInfo = null) {
+export function getPanelBgModeMeta(mode, bgInfo = null, settings = null) {
     if (mode === Constants.PANEL_BG_MODES.CHARACTER) {
+        const charInfo = bgInfo || getCurrentCharacterBackgroundInfo();
         return {
             icon: 'fa-user',
             label: translate('当前角色卡', 'qra_panel_bg_character'),
-            image: bgInfo?.url || '',
+            image: sanitizeVisualImageUrl(charInfo?.thumbUrl || charInfo?.url || ''),
+            isAvatar: true,
         };
     }
     if (mode === Constants.PANEL_BG_MODES.USER) {
@@ -1877,20 +2036,24 @@ export function getPanelBgModeMeta(mode, bgInfo = null) {
         return {
             icon: 'fa-circle-user',
             label: translate('当前User头像', 'qra_panel_bg_user'),
-            image: userInfo?.thumbUrl || userInfo?.url || '',
+            image: sanitizeVisualImageUrl(userInfo?.thumbUrl || userInfo?.url || ''),
+            isAvatar: true,
         };
     }
     if (mode === Constants.PANEL_BG_MODES.CUSTOM) {
+        const s = settings || getQRSettings();
         return {
             icon: 'fa-link',
             label: translate('自定义图片', 'qra_panel_bg_custom'),
-            image: '',
+            image: sanitizeVisualImageUrl(s.panelBgCustomUrl || ''),
+            isAvatar: false,
         };
     }
     return {
         icon: 'fa-image',
         label: translate('不设置背景图', 'qra_panel_bg_none'),
         image: '',
+        isAvatar: true,
     };
 }
 
@@ -1924,7 +2087,10 @@ function syncPanelBgMenuActiveState(menu, bgMode) {
         item.setAttribute('aria-checked', String(active));
         const visual = item.querySelector('.qr-panel-bg-menu-item-visual');
         if (visual) {
-            visual.innerHTML = buildPanelBgVisualHtml(item.dataset.bgMode, settings, 'settings', charInfo, userInfo);
+            renderVisualElement(visual, {
+                ...resolvePanelBgVisualSpec(item.dataset.bgMode, settings, charInfo, userInfo),
+                variant: 'settings',
+            });
         }
     });
 }
@@ -1932,7 +2098,7 @@ function syncPanelBgMenuActiveState(menu, bgMode) {
 function updatePanelBgModeTrigger(settings, charInfo = null) {
     const trigger = document.getElementById(Constants.ID_PANEL_BG_MODE_TRIGGER);
     const mode = settings.panelBgMode || Constants.PANEL_BG_MODES.NONE;
-    const meta = getPanelBgModeMeta(mode, charInfo);
+    const meta = getPanelBgModeMeta(mode, charInfo, settings);
 
     if (trigger) {
         const content = trigger.querySelector('.qr-panel-bg-trigger-content');
@@ -1940,22 +2106,39 @@ function updatePanelBgModeTrigger(settings, charInfo = null) {
         trigger.title = `${translate('菜单面板背景', 'qra_card_panel_bg_title')}: ${meta.label}`;
 
         if (content) {
-            const visual = meta.image
-                ? `<img class="qr-panel-bg-trigger-avatar" src="${escapeUpdateHtml(meta.image)}" alt="">`
-                : `<i class="fa-solid ${meta.icon}"></i>`;
-            content.innerHTML = `${visual}<span>${escapeUpdateHtml(meta.label)}</span>`;
+            let visualEl = content.querySelector('.qr-panel-bg-trigger-visual');
+            let labelEl = content.querySelector('.qr-panel-bg-trigger-label');
+            if (!visualEl || !labelEl) {
+                content.textContent = '';
+                visualEl = document.createElement('span');
+                visualEl.className = 'qr-panel-bg-trigger-visual';
+                visualEl.setAttribute('aria-hidden', 'true');
+                labelEl = document.createElement('span');
+                labelEl.className = 'qr-panel-bg-trigger-label';
+                content.append(visualEl, labelEl);
+            }
+            renderVisualElement(visualEl, {
+                imageUrl: meta.image,
+                isAvatar: meta.isAvatar,
+                fallbackIcon: meta.icon,
+                variant: 'trigger',
+            });
+            labelEl.textContent = meta.label;
         }
     }
 
-    // 同步首次设置栏里的「面板背景」按钮图标（当前角色卡时显示圆形头像）
+    // 同步首次设置栏里的「面板背景」按钮图标（角色卡/User头像/自定义图片缩略图）
     const obBgBtn = document.getElementById(Constants.ID_ONBOARDING_PANEL_BG_BTN);
     if (obBgBtn) {
         obBgBtn.dataset.bgMode = mode;
         const visualEl = obBgBtn.querySelector('.qr-ob-chip-visual');
         if (visualEl) {
-            visualEl.innerHTML = meta.image
-                ? `<img class="qr-ob-bg-avatar" src="${escapeUpdateHtml(meta.image)}" alt="">`
-                : `<i class="fa-solid ${meta.icon}"></i>`;
+            renderVisualElement(visualEl, {
+                imageUrl: meta.image,
+                isAvatar: meta.isAvatar,
+                fallbackIcon: meta.icon,
+                variant: 'chip',
+            });
         }
     }
 }
@@ -2482,8 +2665,9 @@ export function applyThemeStyles() {
 
     updateThemePreviewMeta(settings, hasValidBg, bgInfo);
 
-    // 聊天/角色卡/Persona 变化后，首次设置栏中的头像与图标选项也要跟着刷新
+    // 聊天/角色卡/Persona 变化后，首次设置栏与设置页按钮图标来源下拉中的头像也要跟着刷新
     syncOnboardingAppearanceMenus(settings);
+    document.getElementById(Constants.ID_ICON_SOURCE_SELECT)?.dispatchEvent(new Event('qr:sync'));
 }
 
 // --- 预览更新辅助函数 ---
@@ -2576,7 +2760,9 @@ function openManageModal() {
 
         settings.savedCustomIcons.splice(index, 1);
         saveSettings();
+        refreshCustomDropdown();
         refreshPanelBgQuickPicks();
+        syncAppearanceControls('settings');
         openManageModal(); // 重新渲染列表
     };
 
@@ -2636,7 +2822,9 @@ function openManageModal() {
                 }
 
                 saveSettings();
+                refreshCustomDropdown();
                 refreshPanelBgQuickPicks();
+                syncAppearanceControls('settings');
                 openManageModal(); // 保存后回到管理列表
             } else {
                 alert(translate("名称和链接不能为空", 'qra_alert_name_url_required'));
@@ -2683,6 +2871,9 @@ function openAddModal() {
         const settings = window.SillyTavern.getContext().extensionSettings[Constants.EXTENSION_NAME];
         if (!settings.savedCustomIcons) settings.savedCustomIcons = [];
 
+        if (isBuiltinIconType(settings.iconType)) {
+            settings._builtinIconType = settings.iconType;
+        }
         settings.savedCustomIcons.push({ name, url, size });
         settings.customIconUrl = url;
         settings.iconType = Constants.ICON_TYPES.CUSTOM;

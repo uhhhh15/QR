@@ -2,7 +2,7 @@
 import * as Constants from './constants.js';
 import { sharedState } from './state.js';
 import { createMenuElement } from './ui.js';
-import { createSettingsHtml, createModalOverlayHtml, loadAndApplySettings, setupEventListeners, refreshUpdateUI, populateWhitelistManagementUI, updateTabGliderState, updateIconDisplay, updateBuiltinPreview, updateCharacterPreview, updateUserPreview, openSortModal, showAnnouncementModalIfNeeded, syncCombinedCheckbox, applyThemeStyles, refreshPanelBgQuickPicks } from './settings.js';
+import { createSettingsHtml, createModalOverlayHtml, loadAndApplySettings, setupEventListeners, refreshUpdateUI, populateWhitelistManagementUI, updateTabGliderState, updateIconDisplay, updateBuiltinPreview, getSelectedBuiltinIconType, updateCharacterPreview, updateUserPreview, openSortModal, showAnnouncementModalIfNeeded, syncCombinedCheckbox, applyThemeStyles, refreshPanelBgQuickPicks } from './settings.js';
 import { applyWhitelistDOMChanges, observeBarMutations } from './whitelist.js';
 import { setupEventListeners as setupMenuEvents, handleQuickReplyClick } from './events.js';
 import { Logger, LogCategory } from './logger.js';
@@ -626,8 +626,8 @@ function performInitialization() {
                 }
                 // 刷新内置图标预览，修复页面刷新后预览显示为默认星月的问题
                 const settings = window.SillyTavern.getContext().extensionSettings[Constants.EXTENSION_NAME];
-                if (settings && settings.iconType && typeof updateBuiltinPreview === 'function') {
-                    updateBuiltinPreview(settings.iconType);
+                if (settings && typeof updateBuiltinPreview === 'function') {
+                    updateBuiltinPreview(getSelectedBuiltinIconType(settings));
                 }
                 if (typeof updateCharacterPreview === 'function') {
                     updateCharacterPreview();

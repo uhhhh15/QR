@@ -4,7 +4,7 @@ import { fetchQuickReplies } from './api.js';
 import { sharedState } from './state.js';
 import { applyWhitelistDOMChanges } from './whitelist.js';
 import { Logger, LogCategory } from './logger.js';
-import { saveSettings, applyThemeStyles, applyThemeWithRipple, updateIconDisplay, buildThemeOptionsHtml, syncAppearanceControls, openPanelBgCustomModal, getCurrentCharacterBackgroundInfo, getCurrentUserAvatarInfo, getPanelBgModeMeta } from './settings.js';
+import { saveSettings, applyThemeStyles, applyThemeWithRipple, updateIconDisplay, buildThemeOptionsHtml, syncAppearanceControls, openPanelBgCustomModal } from './settings.js';
 import { enhanceSettingsSelects, closeAllSettingsSelects, destroySettingsSelects } from './custom-select.js';
 import { translate } from '../../../i18n.js';
 
@@ -521,16 +521,25 @@ function showCustomIconGuidance(menuContainer) {
     });
 }
 
-function closeAllOnboardingPopovers() {
-    document.querySelectorAll('.qr-ob-icon-menu.open').forEach((el) => {
-        el.classList.remove('open');
-    });
-}
-
 // 关闭首次设置栏的二级子菜单（不关闭一级菜单）
 function closeOnboardingSubmenu() {
     document.querySelectorAll('.qr-ob-icon-menu.qr-ob-icon-submenu.open').forEach((el) => {
         el.classList.remove('open');
+    });
+    document.querySelectorAll('.qr-ob-icon-option.qr-ob-has-submenu').forEach((el) => {
+        el.classList.remove('submenu-open');
+        delete el.dataset.submenuSide;
+        el.setAttribute('aria-expanded', 'false');
+    });
+}
+
+function closeAllOnboardingPopovers() {
+    document.querySelectorAll('.qr-ob-icon-menu.open').forEach((el) => {
+        el.classList.remove('open');
+    });
+    closeOnboardingSubmenu();
+    [Constants.ID_ONBOARDING_ICON_SOURCE, Constants.ID_ONBOARDING_PANEL_BG_BTN].forEach((id) => {
+        document.getElementById(id)?.setAttribute('aria-expanded', 'false');
     });
 }
 
@@ -547,26 +556,39 @@ function positionOnboardingSubmenu(triggerEl, submenu) {
     submenu.style.top = '0px';
     const originRect = submenu.getBoundingClientRect();
 
-    const rect = triggerEl.getBoundingClientRect();
+    const optionRect = triggerEl.getBoundingClientRect();
+    // 水平位置以一级菜单外框为基准，避免父菜单 padding + border 吃掉间隙
+    const parentMenu = triggerEl.closest('.qr-ob-icon-menu');
+    const parentRect = parentMenu ? parentMenu.getBoundingClientRect() : optionRect;
+
     const vw = window.visualViewport?.width || window.innerWidth;
     const vh = window.visualViewport?.height || window.innerHeight;
     const pad = 8;
     const gap = 6;
 
     // 优先向左展开（“左下方”）；左侧空间不足时才翻到右侧
-    let left = rect.left - originRect.width - gap;
+    let side = 'left';
+    let left = parentRect.left - originRect.width - gap;
     if (left < pad) {
-        const rightSide = rect.right + gap;
-        left = (rightSide + originRect.width <= vw - pad)
-            ? rightSide
-            : Math.max(pad, vw - originRect.width - pad);
+        const rightSide = parentRect.right + gap;
+        if (rightSide + originRect.width <= vw - pad) {
+            left = rightSide;
+            side = 'right';
+        } else {
+            left = Math.max(pad, vw - originRect.width - pad);
+        }
     }
 
     // 与触发选项顶部对齐、向下展开；下方放不下则整体上移并夹在视口内
-    let top = rect.top;
+    let top = optionRect.top;
     if (top + originRect.height > vh - pad) {
         top = Math.max(pad, vh - originRect.height - pad);
     }
+
+    submenu.dataset.side = side;
+    triggerEl.classList.add('submenu-open');
+    triggerEl.dataset.submenuSide = side;
+    triggerEl.setAttribute('aria-expanded', 'true');
 
     submenu.style.left = `${Math.round(left - originRect.left)}px`;
     submenu.style.top = `${Math.round(top - originRect.top)}px`;
@@ -591,6 +613,12 @@ function toggleOnboardingPopover(triggerBtn, menuEl) {
     }
 
     menuEl.classList.add('open');
+    triggerBtn.setAttribute('aria-expanded', 'true');
+
+    // 与二级子菜单保持同一套原点换算，兼容给 <html> 加 transform 的酒馆主题
+    menuEl.style.left = '0px';
+    menuEl.style.top = '0px';
+    const originRect = menuEl.getBoundingClientRect();
 
     const btnRect = triggerBtn.getBoundingClientRect();
     const vw = window.visualViewport?.width || window.innerWidth;
@@ -598,9 +626,8 @@ function toggleOnboardingPopover(triggerBtn, menuEl) {
     const pad = 8;
     const gap = 4;
 
-    const menuRect = menuEl.getBoundingClientRect();
-    const menuWidth = menuRect.width || 136;
-    const menuHeight = menuRect.height || 100;
+    const menuWidth = originRect.width || 136;
+    const menuHeight = originRect.height || 100;
 
     let left = btnRect.left + (btnRect.width - menuWidth) / 2;
     left = Math.max(pad, Math.min(vw - menuWidth - pad, left));
@@ -615,8 +642,8 @@ function toggleOnboardingPopover(triggerBtn, menuEl) {
         top = Math.max(pad, top);
     }
 
-    menuEl.style.left = `${Math.round(left)}px`;
-    menuEl.style.top = `${Math.round(top)}px`;
+    menuEl.style.left = `${Math.round(left - originRect.left)}px`;
+    menuEl.style.top = `${Math.round(top - originRect.top)}px`;
 }
 
 function escapeAttr(text) {
@@ -644,17 +671,8 @@ function renderOnboardingHeader(menuContainer, settings) {
     const isBlur = Boolean(settings.enableBackdrop);
     const isPanelGlass = Boolean(settings.panelGlassEnabled);
     const currentBgMode = settings.panelBgMode || Constants.PANEL_BG_MODES.NONE;
-    const bgInfo = currentBgMode === Constants.PANEL_BG_MODES.CHARACTER
-        ? getCurrentCharacterBackgroundInfo()
-        : currentBgMode === Constants.PANEL_BG_MODES.USER
-            ? getCurrentUserAvatarInfo()
-            : null;
-    const bgMeta = getPanelBgModeMeta(currentBgMode, bgInfo);
-    const bgVisualHtml = bgMeta.image
-        ? `<img class="qr-ob-bg-avatar" src="${escapeAttr(bgMeta.image)}" alt="">`
-        : `<i class="fa-solid ${bgMeta.icon}"></i>`;
 
-    // 各菜单选项的图标（头像 / 内置图标）由 syncOnboardingAppearanceMenus 实时填充，这里只保留占位节点
+    // 各菜单选项的图标（头像 / 内置图标）由 syncAppearanceControls 实时填充，这里只保留占位节点
     const builtinOptionsHtml = Constants.BUILTIN_ICON_OPTIONS.map((opt) => `
         <div class="qr-ob-icon-option" role="menuitemradio" aria-checked="false" data-builtin-icon="${opt.type}">
             <i class="fa-solid ${Constants.ICON_CLASS_MAP[opt.type]}"></i>
@@ -684,12 +702,12 @@ function renderOnboardingHeader(menuContainer, settings) {
             </div>
             <div class="qr-ob-actions-grid">
                 <div class="qr-ob-popover-wrap">
-                    <button type="button" id="${Constants.ID_ONBOARDING_PANEL_BG_BTN}" class="qr-ob-chip-btn" data-bg-mode="${escapeAttr(currentBgMode)}" title="${translate('菜单面板背景', 'qra_card_panel_bg_title')}">
-                        <span class="qr-ob-chip-visual">${bgVisualHtml}</span>
+                    <button type="button" id="${Constants.ID_ONBOARDING_PANEL_BG_BTN}" class="qr-ob-chip-btn" aria-haspopup="menu" aria-expanded="false" data-bg-mode="${escapeAttr(currentBgMode)}" title="${translate('菜单面板背景', 'qra_card_panel_bg_title')}">
+                        <span class="qr-ob-chip-visual"></span>
                         <span class="qr-ob-chip-label">${translate('面板背景', 'qra_onboarding_panel_bg')}</span>
                         <i class="fa-solid fa-chevron-down qr-ob-chip-caret" aria-hidden="true"></i>
                     </button>
-                    <div id="${Constants.ID_ONBOARDING_PANEL_BG_MENU}" class="qr-ob-icon-menu">
+                    <div id="${Constants.ID_ONBOARDING_PANEL_BG_MENU}" class="qr-ob-icon-menu" role="menu">
                         <div class="qr-ob-icon-option" data-bg-mode="${Constants.PANEL_BG_MODES.NONE}">
                             <span class="qr-ob-icon-visual"></span>
                             <span>${translate('不设置背景图（纯色背景）', 'qra_panel_bg_none_option')}</span>
@@ -709,7 +727,7 @@ function renderOnboardingHeader(menuContainer, settings) {
                     </div>
                 </div>
                 <div class="qr-ob-popover-wrap">
-                    <button type="button" id="${Constants.ID_ONBOARDING_ICON_SOURCE}" class="qr-ob-chip-btn" aria-haspopup="menu" title="${translate('切换图标来源', 'qra_onboarding_icon_tip')}">
+                    <button type="button" id="${Constants.ID_ONBOARDING_ICON_SOURCE}" class="qr-ob-chip-btn" aria-haspopup="menu" aria-expanded="false" title="${translate('切换图标来源', 'qra_onboarding_icon_tip')}">
                         <span class="qr-ob-chip-visual"></span>
                         <span class="qr-ob-chip-label">${translate('按钮图标', 'qra_onboarding_icon')}</span>
                         <i class="fa-solid fa-chevron-down qr-ob-chip-caret" aria-hidden="true"></i>
@@ -723,10 +741,10 @@ function renderOnboardingHeader(menuContainer, settings) {
                             <span class="qr-ob-icon-visual"></span>
                             <span>${translate('当前User头像', 'qra_onboarding_user_avatar')}</span>
                         </div>
-                        <div class="qr-ob-icon-option qr-ob-has-submenu" role="menuitem" aria-haspopup="menu" aria-checked="false" data-source="builtin">
+                        <div class="qr-ob-icon-option qr-ob-has-submenu" role="menuitemradio" aria-haspopup="menu" aria-expanded="false" aria-checked="false" data-source="builtin">
                             <span class="qr-ob-icon-visual"></span>
                             <span>${translate('内置图标', 'qra_onboarding_builtin')}</span>
-                            <i class="fa-solid fa-chevron-right qr-ob-icon-submenu-caret" aria-hidden="true"></i>
+                            <i class="fa-solid fa-chevron-left qr-ob-icon-submenu-caret" aria-hidden="true"></i>
                         </div>
                         <div class="qr-ob-icon-option" role="menuitemradio" aria-checked="false" data-source="custom">
                             <span class="qr-ob-icon-visual"></span>
@@ -879,18 +897,46 @@ function renderOnboardingHeader(menuContainer, settings) {
         });
     });
 
-    // 点击其他区域关闭弹出下拉
-    document.addEventListener('click', (e) => {
-        if (!iconSourceBtn.contains(e.target) && !iconMenu.contains(e.target) && !iconBuiltinMenu.contains(e.target)) {
-            iconMenu.classList.remove('open');
+    // 点击其他区域关闭弹出下拉（捕获阶段监听 pointerdown，避免被自定义下拉框的 stopPropagation 拦住导致叠层）
+    document.addEventListener('pointerdown', (e) => {
+        const target = e.target;
+        if (!(target instanceof Node)) return;
+        if (!iconSourceBtn.contains(target) && !iconMenu.contains(target) && !iconBuiltinMenu.contains(target)) {
+            if (iconMenu.classList.contains('open') || iconBuiltinMenu.classList.contains('open')) {
+                iconMenu.classList.remove('open');
+                iconSourceBtn.setAttribute('aria-expanded', 'false');
+                closeOnboardingSubmenu();
+            }
+        }
+        if (!panelBgBtn.contains(target) && !panelBgMenu.contains(target)) {
+            if (panelBgMenu.classList.contains('open')) {
+                panelBgMenu.classList.remove('open');
+                panelBgBtn.setAttribute('aria-expanded', 'false');
+            }
+        }
+    }, { capture: true, signal: abortCtrl.signal });
+
+    // 自定义下拉框通过键盘或点击打开时，立即收起首次设置栏浮层
+    document.addEventListener('qr:custom-select-open', closeAllOnboardingPopovers, { signal: abortCtrl.signal });
+
+    // ESC 键逐级关闭：先关内置图标二级子菜单，再关一级下拉菜单
+    document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        if (iconBuiltinMenu.classList.contains('open')) {
+            e.preventDefault();
+            e.stopPropagation();
             closeOnboardingSubmenu();
+            return;
         }
-        if (!panelBgBtn.contains(e.target) && !panelBgMenu.contains(e.target)) {
-            panelBgMenu.classList.remove('open');
+        if (iconMenu.classList.contains('open') || panelBgMenu.classList.contains('open')) {
+            e.preventDefault();
+            e.stopPropagation();
+            closeAllOnboardingPopovers();
         }
-    }, { signal: abortCtrl.signal });
+    }, { capture: true, signal: abortCtrl.signal });
 
     window.addEventListener('resize', closeAllOnboardingPopovers, { signal: abortCtrl.signal, passive: true });
+    window.visualViewport?.addEventListener('resize', closeAllOnboardingPopovers, { signal: abortCtrl.signal, passive: true });
 
     // 2. 聊天背景模糊实时预览
     const blurCheck = document.getElementById(Constants.ID_ONBOARDING_BLUR_CHECK);

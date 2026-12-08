@@ -583,7 +583,8 @@ html.qr-theme-switching *::after {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: 9px;
+    background: transparent;
+    border: none;
     color: var(--qp-accent, var(--qp-text));
     font-size: 13px;
 }
@@ -724,6 +725,9 @@ html.qr-theme-switching *::after {
     justify-content: center;
     flex: 0 0 auto;
     font-size: 12px;
+}
+
+.qr-ob-chip-visual > i {
     opacity: 0.85;
 }
 
@@ -933,28 +937,48 @@ body > .qr-ob-icon-menu {
 
 .qr-ob-bg-avatar.is-contain {
     border-radius: 4px;
+    border: none;
     object-fit: contain;
     object-position: center;
 }
 
-/* 「内置图标」选项右侧的二级菜单指示箭头 */
+/* 「内置图标」选项右侧的二级菜单指示箭头（默认向左下方展开） */
 .qr-ob-icon-option .qr-ob-icon-submenu-caret {
     width: 10px;
     flex: 0 0 10px;
     margin-left: auto;
+    order: 2;
     text-align: center;
     font-size: 9px;
-    opacity: 0.5;
+    opacity: 0.52;
+    transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.qr-ob-icon-option.qr-ob-has-submenu.submenu-open {
+    background: var(--qp-item-hover) !important;
+}
+
+.qr-ob-icon-option.qr-ob-has-submenu.submenu-open .qr-ob-icon-submenu-caret {
+    opacity: 0.92;
+}
+
+.qr-ob-icon-option.qr-ob-has-submenu.submenu-open[data-submenu-side="right"] .qr-ob-icon-submenu-caret {
+    transform: rotate(180deg);
 }
 
 .qr-ob-icon-option.qr-ob-has-submenu.active::after {
-    margin-left: 6px;
-    padding-left: 0;
+    order: 1;
+    margin-left: auto;
+    padding-left: 8px;
+}
+
+.qr-ob-icon-option.qr-ob-has-submenu.active .qr-ob-icon-submenu-caret {
+    margin-left: 0;
 }
 
 /* 内置图标二级子菜单：挂在 body 上的 fixed 浮层，出现在一级菜单选项的左下方 */
 .qr-ob-icon-menu.qr-ob-icon-submenu {
-    min-width: 176px;
+    min-width: 144px;
     max-height: min(62vh, 440px);
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -1084,7 +1108,6 @@ body > .qr-ob-icon-menu.qr-ob-icon-submenu {
         width: 24px;
         height: 24px;
         flex-basis: 24px;
-        border-radius: 8px;
         font-size: 11.5px;
     }
 
@@ -1546,6 +1569,7 @@ body > .qr-ob-icon-menu.qr-ob-icon-submenu {
     display: flex;
     box-sizing: border-box;
     align-items: center;
+    gap: 7px;
     width: 100%;
     min-width: 0;
     min-height: 28px;
@@ -1643,6 +1667,41 @@ body > .qr-ob-icon-menu.qr-ob-icon-submenu {
     white-space: nowrap;
 }
 
+.qr-custom-select-visual {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.qr-custom-select-visual[hidden] {
+    display: none !important;
+}
+
+.qr-custom-select-visual > i {
+    width: 15px;
+    text-align: center;
+    font-size: 13px;
+    opacity: 0.82;
+}
+
+.qr-custom-select-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center 20%;
+    display: block;
+}
+
+.qr-custom-select-thumb.is-contain {
+    border-radius: 4px;
+    object-fit: contain;
+    object-position: center;
+}
+
 body .qr-custom-select-menu {
     position: fixed;
     z-index: 100010;
@@ -1713,6 +1772,7 @@ body .qr-custom-select-group-label {
 body .qr-custom-select-option {
     display: flex;
     align-items: center;
+    gap: 8px;
     box-sizing: border-box;
     width: 100%;
     min-height: 28px;
@@ -1724,6 +1784,16 @@ body .qr-custom-select-option {
     user-select: none;
     word-break: break-word;
     transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+body .qr-custom-select-option-label {
+    flex: 1;
+    min-width: 0;
+}
+
+body .qr-custom-select-option.is-selected .qr-custom-select-visual > i {
+    opacity: 1;
+    color: var(--SmartThemeQuoteColor, var(--SmartThemeBodyColor));
 }
 
 body .qr-custom-select-option:hover:not(.is-disabled),
@@ -4487,6 +4557,16 @@ html body.qra-theme-classical :is(#qr-assistant, .qr-preview-menu):is(#qr-assist
     white-space: nowrap;
 }
 
+.qr-panel-bg-trigger-visual {
+    width: 19px;
+    height: 19px;
+    flex: 0 0 19px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.qr-panel-bg-trigger-visual > i,
 .qr-panel-bg-trigger-content > i {
     width: 16px;
     text-align: center;
@@ -4501,6 +4581,12 @@ html body.qra-theme-classical :is(#qr-assistant, .qr-preview-menu):is(#qr-assist
     object-fit: cover;
     object-position: center 20%;
     display: block;
+}
+
+.qr-panel-bg-trigger-avatar.is-contain {
+    border-radius: 4px;
+    object-fit: contain;
+    object-position: center;
 }
 
 .qr-panel-bg-trigger-arrow {
@@ -4578,6 +4664,9 @@ html body.qra-theme-classical :is(#qr-assistant, .qr-preview-menu):is(#qr-assist
     display: inline-flex;
     align-items: center;
     justify-content: center;
+}
+
+.qr-panel-bg-menu-item-visual > i {
     opacity: 0.78;
 }
 
@@ -4596,7 +4685,7 @@ html body.qra-theme-classical :is(#qr-assistant, .qr-preview-menu):is(#qr-assist
     object-position: center;
 }
 
-.qr-panel-bg-menu-item.active .qr-panel-bg-menu-item-visual {
+.qr-panel-bg-menu-item.active .qr-panel-bg-menu-item-visual > i {
     opacity: 1;
     color: var(--SmartThemeQuoteColor, var(--SmartThemeBodyColor));
 }
