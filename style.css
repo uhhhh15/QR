@@ -585,8 +585,6 @@ html.qr-theme-switching *::after {
     justify-content: center;
     border-radius: 9px;
     color: var(--qp-accent, var(--qp-text));
-    background: color-mix(in srgb, var(--qp-accent, var(--qp-text)) 15%, transparent);
-    border: 1px solid color-mix(in srgb, var(--qp-accent, var(--qp-text)) 24%, transparent);
     font-size: 13px;
 }
 
@@ -907,6 +905,64 @@ body > .qr-ob-icon-menu {
     padding-left: 8px;
     font-size: 10px;
     color: var(--qp-accent, var(--qp-text));
+}
+
+/* 选项图标容器：既容纳 FontAwesome 图标，也容纳真实头像 / 内置图标缩略图 */
+.qr-ob-icon-visual {
+    width: 15px;
+    flex: 0 0 15px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.qr-ob-icon-thumb {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center 20%;
+    display: block;
+}
+
+.qr-ob-icon-thumb.is-contain {
+    border-radius: 4px;
+    object-fit: contain;
+    object-position: center;
+}
+
+.qr-ob-bg-avatar.is-contain {
+    border-radius: 4px;
+    object-fit: contain;
+    object-position: center;
+}
+
+/* 「内置图标」选项右侧的二级菜单指示箭头 */
+.qr-ob-icon-option .qr-ob-icon-submenu-caret {
+    width: 10px;
+    flex: 0 0 10px;
+    margin-left: auto;
+    text-align: center;
+    font-size: 9px;
+    opacity: 0.5;
+}
+
+.qr-ob-icon-option.qr-ob-has-submenu.active::after {
+    margin-left: 6px;
+    padding-left: 0;
+}
+
+/* 内置图标二级子菜单：挂在 body 上的 fixed 浮层，出现在一级菜单选项的左下方 */
+.qr-ob-icon-menu.qr-ob-icon-submenu {
+    min-width: 176px;
+    max-height: min(62vh, 440px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+}
+
+body > .qr-ob-icon-menu.qr-ob-icon-submenu {
+    z-index: 10051 !important;
 }
 
 /* --- 自定义图标引导弹窗 --- */
@@ -4513,6 +4569,36 @@ html body.qra-theme-classical :is(#qr-assistant, .qr-preview-menu):is(#qr-assist
     text-align: center;
     opacity: 0.74;
     flex-shrink: 0;
+}
+
+/* 面板背景选项图标容器：显示当前角色卡 / User 头像缩略图或内置图标 */
+.qr-panel-bg-menu-item-visual {
+    width: 15px;
+    flex: 0 0 15px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0.78;
+}
+
+.qr-panel-bg-menu-thumb {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    object-fit: cover;
+    object-position: center 20%;
+    display: block;
+}
+
+.qr-panel-bg-menu-thumb.is-contain {
+    border-radius: 4px;
+    object-fit: contain;
+    object-position: center;
+}
+
+.qr-panel-bg-menu-item.active .qr-panel-bg-menu-item-visual {
+    opacity: 1;
+    color: var(--SmartThemeQuoteColor, var(--SmartThemeBodyColor));
 }
 
 .qr-panel-bg-menu-item:hover,

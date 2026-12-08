@@ -156,6 +156,21 @@ export const ICON_CLASS_MAP = {
     [ICON_TYPES.USER_AVATAR]: ''
 };
 
+// 内置图标列表（与设置页面「按钮图标」下拉框保持一致，供二级子菜单复用）
+export const BUILTIN_ICON_OPTIONS = [
+    { type: ICON_TYPES.ROCKET, i18n: 'qra_icon_rocket', label: '小火箭' },
+    { type: ICON_TYPES.BOLT, i18n: 'qra_icon_bolt', label: '六芒星' },
+    { type: ICON_TYPES.COMMENT, i18n: 'qra_icon_comment', label: '调色盘' },
+    { type: ICON_TYPES.STAR, i18n: 'qra_icon_star', label: '星月' },
+    { type: ICON_TYPES.FAN, i18n: 'qra_icon_fan', label: '风车' },
+    { type: ICON_TYPES.PENCIL, i18n: 'qra_icon_pencil', label: '小铅笔' },
+    { type: ICON_TYPES.BOOK, i18n: 'qra_icon_book', label: '书本' },
+    { type: ICON_TYPES.MUG, i18n: 'qra_icon_mug', label: '热咖啡' },
+    { type: ICON_TYPES.CROWN, i18n: 'qra_icon_crown', label: '皇冠' },
+    { type: ICON_TYPES.GEM, i18n: 'qra_icon_gem', label: '钻石' },
+    { type: ICON_TYPES.HEADPHONES, i18n: 'qra_icon_headphones', label: '耳机' }
+];
+
 // --- 设置页面 Tab 相关 ID ---
 export const ID_SETTINGS_TAB_BAR = `${EXTENSION_NAME}-settings-tab-bar`;
 export const ID_TAB_MAIN = `${EXTENSION_NAME}-tab-main`;
@@ -206,6 +221,7 @@ export const ID_ONBOARDING_PANEL_BG_PICKS = `${EXTENSION_NAME}-onboarding-panel-
 export const ID_ONBOARDING_BTN_DONE = `${EXTENSION_NAME}-onboarding-done`;
 export const ID_ONBOARDING_ICON_SOURCE = `${EXTENSION_NAME}-onboarding-icon-source`;
 export const ID_ONBOARDING_ICON_MENU = `${EXTENSION_NAME}-onboarding-icon-menu`;
+export const ID_ONBOARDING_ICON_BUILTIN_MENU = `${EXTENSION_NAME}-onboarding-icon-builtin-menu`;
 
 // --- 白名单说明区域 ID ---
 export const ID_WHITELIST_HELP_BOX = `${EXTENSION_NAME}-whitelist-help-box`;

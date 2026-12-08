@@ -4,7 +4,7 @@ import { fetchQuickReplies } from './api.js';
 import { sharedState } from './state.js';
 import { applyWhitelistDOMChanges } from './whitelist.js';
 import { Logger, LogCategory } from './logger.js';
-import { saveSettings, applyThemeStyles, applyThemeWithRipple, updateIconDisplay, buildThemeOptionsHtml, syncAppearanceControls, refreshPanelBgQuickPicks, openPanelBgCustomModal, getCurrentCharacterBackgroundInfo, getCurrentUserAvatarInfo, getPanelBgModeMeta } from './settings.js';
+import { saveSettings, applyThemeStyles, applyThemeWithRipple, updateIconDisplay, buildThemeOptionsHtml, syncAppearanceControls, openPanelBgCustomModal, getCurrentCharacterBackgroundInfo, getCurrentUserAvatarInfo, getPanelBgModeMeta } from './settings.js';
 import { enhanceSettingsSelects, closeAllSettingsSelects, destroySettingsSelects } from './custom-select.js';
 import { translate } from '../../../i18n.js';
 
@@ -362,6 +362,7 @@ export function updateMenuVisibilityUI() {
                     header.remove();
                 }
                 document.getElementById(Constants.ID_ONBOARDING_ICON_MENU)?.remove();
+                document.getElementById(Constants.ID_ONBOARDING_ICON_BUILTIN_MENU)?.remove();
                 document.getElementById(Constants.ID_ONBOARDING_PANEL_BG_MENU)?.remove();
             }
 
@@ -526,6 +527,58 @@ function closeAllOnboardingPopovers() {
     });
 }
 
+// 关闭首次设置栏的二级子菜单（不关闭一级菜单）
+function closeOnboardingSubmenu() {
+    document.querySelectorAll('.qr-ob-icon-menu.qr-ob-icon-submenu.open').forEach((el) => {
+        el.classList.remove('open');
+    });
+}
+
+// 二级子菜单以 fixed 浮层挂载到 body，并显示在一级菜单选项的左下方
+function positionOnboardingSubmenu(triggerEl, submenu) {
+    if (submenu.parentElement !== document.body) {
+        document.body.appendChild(submenu);
+    }
+    submenu.classList.add('open');
+
+    // 先归零再测量：部分酒馆主题会给 <html> 加 transform，此时 fixed 元素的
+    // 坐标原点会变成文档而不是视口，用 (0,0) 处的实际渲染位置做一次换算即可兼容。
+    submenu.style.left = '0px';
+    submenu.style.top = '0px';
+    const originRect = submenu.getBoundingClientRect();
+
+    const rect = triggerEl.getBoundingClientRect();
+    const vw = window.visualViewport?.width || window.innerWidth;
+    const vh = window.visualViewport?.height || window.innerHeight;
+    const pad = 8;
+    const gap = 6;
+
+    // 优先向左展开（“左下方”）；左侧空间不足时才翻到右侧
+    let left = rect.left - originRect.width - gap;
+    if (left < pad) {
+        const rightSide = rect.right + gap;
+        left = (rightSide + originRect.width <= vw - pad)
+            ? rightSide
+            : Math.max(pad, vw - originRect.width - pad);
+    }
+
+    // 与触发选项顶部对齐、向下展开；下方放不下则整体上移并夹在视口内
+    let top = rect.top;
+    if (top + originRect.height > vh - pad) {
+        top = Math.max(pad, vh - originRect.height - pad);
+    }
+
+    submenu.style.left = `${Math.round(left - originRect.left)}px`;
+    submenu.style.top = `${Math.round(top - originRect.top)}px`;
+}
+
+function toggleOnboardingSubmenu(triggerEl, submenu) {
+    const willOpen = !submenu.classList.contains('open');
+    closeOnboardingSubmenu();
+    if (!willOpen) return;
+    positionOnboardingSubmenu(triggerEl, submenu);
+}
+
 // 将首次设置栏下拉菜单以 fixed 浮层方式挂载到 body，避免菜单高度较小时被 #qr-assistant 的 overflow: hidden 裁剪
 function toggleOnboardingPopover(triggerBtn, menuEl) {
     const willOpen = !menuEl.classList.contains('open');
@@ -601,15 +654,12 @@ function renderOnboardingHeader(menuContainer, settings) {
         ? `<img class="qr-ob-bg-avatar" src="${escapeAttr(bgMeta.image)}" alt="">`
         : `<i class="fa-solid ${bgMeta.icon}"></i>`;
 
-    // 确定当前按钮图标来源
-    const currentIconType = settings.iconType || Constants.ICON_TYPES.STAR;
-    let currentSource = 'builtin';
-    if (currentIconType === Constants.ICON_TYPES.CHARACTER_CARD) currentSource = 'character';
-    else if (currentIconType === Constants.ICON_TYPES.USER_AVATAR) currentSource = 'user';
-    else if (currentIconType === Constants.ICON_TYPES.CUSTOM) currentSource = 'custom';
-
-    const isIconActive = (source) => source === currentSource ? 'active' : '';
-    const isBgActive = (mode) => mode === currentBgMode ? 'active' : '';
+    // 各菜单选项的图标（头像 / 内置图标）由 syncOnboardingAppearanceMenus 实时填充，这里只保留占位节点
+    const builtinOptionsHtml = Constants.BUILTIN_ICON_OPTIONS.map((opt) => `
+        <div class="qr-ob-icon-option" role="menuitemradio" aria-checked="false" data-builtin-icon="${opt.type}">
+            <i class="fa-solid ${Constants.ICON_CLASS_MAP[opt.type]}"></i>
+            <span>${translate(opt.label, opt.i18n)}</span>
+        </div>`).join('');
 
     header.innerHTML = `
         <div class="qr-ob-top-bar">
@@ -640,47 +690,51 @@ function renderOnboardingHeader(menuContainer, settings) {
                         <i class="fa-solid fa-chevron-down qr-ob-chip-caret" aria-hidden="true"></i>
                     </button>
                     <div id="${Constants.ID_ONBOARDING_PANEL_BG_MENU}" class="qr-ob-icon-menu">
-                        <div class="qr-ob-icon-option ${isBgActive(Constants.PANEL_BG_MODES.NONE)}" data-bg-mode="${Constants.PANEL_BG_MODES.NONE}">
-                            <i class="fa-solid fa-image"></i>
+                        <div class="qr-ob-icon-option" data-bg-mode="${Constants.PANEL_BG_MODES.NONE}">
+                            <span class="qr-ob-icon-visual"></span>
                             <span>${translate('不设置背景图（纯色背景）', 'qra_panel_bg_none_option')}</span>
                         </div>
-                        <div class="qr-ob-icon-option ${isBgActive(Constants.PANEL_BG_MODES.CHARACTER)}" data-bg-mode="${Constants.PANEL_BG_MODES.CHARACTER}">
-                            <i class="fa-solid fa-user"></i>
+                        <div class="qr-ob-icon-option" data-bg-mode="${Constants.PANEL_BG_MODES.CHARACTER}">
+                            <span class="qr-ob-icon-visual"></span>
                             <span>${translate('当前角色卡作为背景图', 'qra_panel_bg_character_option')}</span>
                         </div>
-                        <div class="qr-ob-icon-option ${isBgActive(Constants.PANEL_BG_MODES.USER)}" data-bg-mode="${Constants.PANEL_BG_MODES.USER}">
-                            <i class="fa-solid fa-circle-user"></i>
+                        <div class="qr-ob-icon-option" data-bg-mode="${Constants.PANEL_BG_MODES.USER}">
+                            <span class="qr-ob-icon-visual"></span>
                             <span>${translate('当前User头像作为背景图', 'qra_panel_bg_user_option')}</span>
                         </div>
-                        <div class="qr-ob-icon-option ${isBgActive(Constants.PANEL_BG_MODES.CUSTOM)}" data-bg-mode="${Constants.PANEL_BG_MODES.CUSTOM}">
-                            <i class="fa-solid fa-link"></i>
+                        <div class="qr-ob-icon-option" data-bg-mode="${Constants.PANEL_BG_MODES.CUSTOM}">
+                            <span class="qr-ob-icon-visual"></span>
                             <span>${translate('上传自定义图片（图床链接）', 'qra_panel_bg_custom_option')}</span>
                         </div>
                     </div>
                 </div>
                 <div class="qr-ob-popover-wrap">
-                    <button type="button" id="${Constants.ID_ONBOARDING_ICON_SOURCE}" class="qr-ob-chip-btn" title="${translate('切换图标来源', 'qra_onboarding_icon_tip')}">
-                        <span class="qr-ob-chip-visual"><i class="fa-solid fa-icons"></i></span>
+                    <button type="button" id="${Constants.ID_ONBOARDING_ICON_SOURCE}" class="qr-ob-chip-btn" aria-haspopup="menu" title="${translate('切换图标来源', 'qra_onboarding_icon_tip')}">
+                        <span class="qr-ob-chip-visual"></span>
                         <span class="qr-ob-chip-label">${translate('按钮图标', 'qra_onboarding_icon')}</span>
                         <i class="fa-solid fa-chevron-down qr-ob-chip-caret" aria-hidden="true"></i>
                     </button>
-                    <div id="${Constants.ID_ONBOARDING_ICON_MENU}" class="qr-ob-icon-menu">
-                        <div class="qr-ob-icon-option ${isIconActive('character')}" data-source="character">
-                            <i class="fa-solid fa-user"></i>
+                    <div id="${Constants.ID_ONBOARDING_ICON_MENU}" class="qr-ob-icon-menu" role="menu">
+                        <div class="qr-ob-icon-option" role="menuitemradio" aria-checked="false" data-source="character">
+                            <span class="qr-ob-icon-visual"></span>
                             <span>${translate('当前角色卡', 'qra_onboarding_char_card')}</span>
                         </div>
-                        <div class="qr-ob-icon-option ${isIconActive('user')}" data-source="user">
-                            <i class="fa-solid fa-circle-user"></i>
+                        <div class="qr-ob-icon-option" role="menuitemradio" aria-checked="false" data-source="user">
+                            <span class="qr-ob-icon-visual"></span>
                             <span>${translate('当前User头像', 'qra_onboarding_user_avatar')}</span>
                         </div>
-                        <div class="qr-ob-icon-option ${isIconActive('builtin')}" data-source="builtin">
-                            <i class="fa-solid fa-star-and-crescent"></i>
+                        <div class="qr-ob-icon-option qr-ob-has-submenu" role="menuitem" aria-haspopup="menu" aria-checked="false" data-source="builtin">
+                            <span class="qr-ob-icon-visual"></span>
                             <span>${translate('内置图标', 'qra_onboarding_builtin')}</span>
+                            <i class="fa-solid fa-chevron-right qr-ob-icon-submenu-caret" aria-hidden="true"></i>
                         </div>
-                        <div class="qr-ob-icon-option ${isIconActive('custom')}" data-source="custom">
-                            <i class="fa-solid fa-image"></i>
+                        <div class="qr-ob-icon-option" role="menuitemradio" aria-checked="false" data-source="custom">
+                            <span class="qr-ob-icon-visual"></span>
                             <span>${translate('自定义图标', 'qra_onboarding_custom')}</span>
                         </div>
+                    </div>
+                    <div id="${Constants.ID_ONBOARDING_ICON_BUILTIN_MENU}" class="qr-ob-icon-menu qr-ob-icon-submenu" role="menu" aria-label="${translate('内置图标', 'qra_onboarding_builtin')}">
+                        ${builtinOptionsHtml}
                     </div>
                 </div>
                 <label class="qr-ob-toggle-chip${isPanelGlass ? ' is-checked' : ''}" title="${translate('菜单毛玻璃效果', 'qra_card_panel_glass_title')}">
@@ -700,7 +754,8 @@ function renderOnboardingHeader(menuContainer, settings) {
     // 插入到 menu 最上方
     menuContainer.insertBefore(header, menuContainer.firstChild);
     enhanceSettingsSelects(header);
-    refreshPanelBgQuickPicks();
+    // 首次渲染后立即用当前设置同步下拉菜单的选中态与真实头像/内置图标
+    syncAppearanceControls('onboarding');
 
     // --- 绑定交互事件 ---
     const abortCtrl = new AbortController();
@@ -730,6 +785,7 @@ function renderOnboardingHeader(menuContainer, settings) {
     // 1.5 按钮图标来源切换
     const iconSourceBtn = document.getElementById(Constants.ID_ONBOARDING_ICON_SOURCE);
     const iconMenu = document.getElementById(Constants.ID_ONBOARDING_ICON_MENU);
+    const iconBuiltinMenu = document.getElementById(Constants.ID_ONBOARDING_ICON_BUILTIN_MENU);
 
     panelBgBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -763,10 +819,18 @@ function renderOnboardingHeader(menuContainer, settings) {
     });
 
     // 各图标选项点击事件
-    iconMenu.querySelectorAll('.qr-ob-icon-option').forEach(option => {
+    iconMenu.querySelectorAll('.qr-ob-icon-option[data-source]').forEach(option => {
         option.addEventListener('click', (e) => {
             e.stopPropagation();
             const source = option.dataset.source;
+
+            // 「内置图标」：一级菜单保持展开，在其左下方展开内置图标二级子菜单
+            if (source === 'builtin') {
+                toggleOnboardingSubmenu(option, iconBuiltinMenu);
+                return;
+            }
+
+            closeOnboardingSubmenu();
             closeAllOnboardingPopovers();
 
             if (source === 'custom') {
@@ -793,17 +857,33 @@ function renderOnboardingHeader(menuContainer, settings) {
 
             saveSettings();
             updateIconDisplay();
+            // 统一刷新选中态、按钮胶囊图标与菜单内头像
+            syncAppearanceControls('onboarding');
+        });
+    });
 
-            // 更新菜单中激活状态
-            iconMenu.querySelectorAll('.qr-ob-icon-option').forEach(o => o.classList.remove('active'));
-            option.classList.add('active');
+    // 二级子菜单：选择具体的内置图标
+    iconBuiltinMenu.querySelectorAll('[data-builtin-icon]').forEach((item) => {
+        item.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const builtinType = item.dataset.builtinIcon;
+            if (!builtinType) return;
+
+            settings._builtinIconType = builtinType;
+            settings.iconType = builtinType;
+
+            saveSettings();
+            updateIconDisplay();
+            closeAllOnboardingPopovers();
+            syncAppearanceControls('onboarding');
         });
     });
 
     // 点击其他区域关闭弹出下拉
     document.addEventListener('click', (e) => {
-        if (!iconSourceBtn.contains(e.target) && !iconMenu.contains(e.target)) {
+        if (!iconSourceBtn.contains(e.target) && !iconMenu.contains(e.target) && !iconBuiltinMenu.contains(e.target)) {
             iconMenu.classList.remove('open');
+            closeOnboardingSubmenu();
         }
         if (!panelBgBtn.contains(e.target) && !panelBgMenu.contains(e.target)) {
             panelBgMenu.classList.remove('open');
@@ -839,6 +919,7 @@ function renderOnboardingHeader(menuContainer, settings) {
         closeAllSettingsSelects();
         destroySettingsSelects(header);
         iconMenu.remove();
+        iconBuiltinMenu.remove();
         panelBgMenu.remove();
 
         if (window.toastr) {

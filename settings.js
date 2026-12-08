@@ -293,8 +293,10 @@ export function getCurrentCharacterBackgroundInfo() {
     if (context && context.characterId !== undefined && context.characterId !== null && Array.isArray(context.characters)) {
         const char = context.characters[context.characterId];
         if (char?.avatar && char.avatar !== 'none') {
+            const url = `/characters/${encodeURIComponent(char.avatar)}`;
             return {
-                url: `/characters/${encodeURIComponent(char.avatar)}`,
+                url,
+                thumbUrl: context.getThumbnailUrl?.('avatar', char.avatar) || url,
                 name: char.name || ''
             };
         }
@@ -303,12 +305,14 @@ export function getCurrentCharacterBackgroundInfo() {
     if (context?.groupId && Array.isArray(context.groups)) {
         const group = context.groups.find((g) => String(g.id) === String(context.groupId));
         if (group?.avatar_url && group.avatar_url !== 'none') {
-            return { url: group.avatar_url, name: group.name || '' };
+            return { url: group.avatar_url, thumbUrl: group.avatar_url, name: group.name || '' };
         }
         const firstMemberAvatar = Array.isArray(group?.members) ? group.members[0] : null;
         if (firstMemberAvatar) {
+            const url = `/characters/${encodeURIComponent(firstMemberAvatar)}`;
             return {
-                url: `/characters/${encodeURIComponent(firstMemberAvatar)}`,
+                url,
+                thumbUrl: context.getThumbnailUrl?.('avatar', firstMemberAvatar) || url,
                 name: group.name || ''
             };
         }
@@ -316,10 +320,10 @@ export function getCurrentCharacterBackgroundInfo() {
 
     const avatarPreview = document.querySelector('#avatar_load_preview');
     if (avatarPreview?.src && !avatarPreview.src.endsWith('/img/ai4.png')) {
-        return { url: avatarPreview.src, name: '' };
+        return { url: avatarPreview.src, thumbUrl: avatarPreview.src, name: '' };
     }
 
-    return { url: '', name: '' };
+    return { url: '', thumbUrl: '', name: '' };
 }
 
 // 获取当前 User (Persona) 头像原图路径、缩略图路径与用户名
@@ -334,6 +338,165 @@ export function getCurrentUserAvatarInfo() {
         thumbUrl,
         name: context?.name1 || '',
     };
+}
+
+// === 图标来源 / 面板背景选项的实时视觉 ===
+// 说明：设置页与首次设置栏中的「当前角色卡 / 当前User头像 / 内置图标」选项不再使用固定 FontAwesome 图标，
+// 而是按当前状态实时渲染真实头像或当前内置图标。
+
+function getQRSettings() {
+    return window.SillyTavern?.getContext?.()?.extensionSettings?.[Constants.EXTENSION_NAME] || {};
+}
+
+function isBuiltinIconType(type) {
+    return Boolean(type)
+        && type !== Constants.ICON_TYPES.CUSTOM
+        && type !== Constants.ICON_TYPES.CHARACTER_CARD
+        && type !== Constants.ICON_TYPES.USER_AVATAR;
+}
+
+// 当前选中的内置图标（优先取实时 iconType，其次取内置图标快照）
+export function getSelectedBuiltinIconType(settings = null) {
+    const s = settings || getQRSettings();
+    if (isBuiltinIconType(s.iconType) && s.iconType !== Constants.ICON_TYPES.FONTAWESOME) return s.iconType;
+    if (isBuiltinIconType(s._builtinIconType) && s._builtinIconType !== Constants.ICON_TYPES.FONTAWESOME) return s._builtinIconType;
+    return Constants.ICON_TYPES.STAR;
+}
+
+// 按钮图标当前来源：builtin / character / user / custom
+export function getIconSourceKey(settings = null) {
+    const s = settings || getQRSettings();
+    if (s.iconType === Constants.ICON_TYPES.CHARACTER_CARD) return 'character';
+    if (s.iconType === Constants.ICON_TYPES.USER_AVATAR) return 'user';
+    if (s.iconType === Constants.ICON_TYPES.CUSTOM) return 'custom';
+    return 'builtin';
+}
+
+const VISUAL_THUMB_CLASS = {
+    option: 'qr-ob-icon-thumb',
+    chip: 'qr-ob-bg-avatar',
+    settings: 'qr-panel-bg-menu-thumb',
+};
+
+function buildVisualThumbHtml(url, variant = 'option', isAvatar = true) {
+    const src = String(url || '').trim();
+    if (!src) return '';
+    const cls = VISUAL_THUMB_CLASS[variant] || VISUAL_THUMB_CLASS.option;
+    return `<img class="${cls}${isAvatar ? '' : ' is-contain'}" src="${escapeUpdateHtml(src)}" alt="" loading="lazy">`;
+}
+
+// 生成「按钮图标」某一来源的图标标记
+export function buildIconSourceVisualHtml(settings = null, source = 'builtin', variant = 'option') {
+    const s = settings || getQRSettings();
+    if (source === 'character') {
+        const info = getCurrentCharacterBackgroundInfo();
+        return buildVisualThumbHtml(info.thumbUrl || info.url, variant) || '<i class="fa-solid fa-user"></i>';
+    }
+    if (source === 'user') {
+        const info = getCurrentUserAvatarInfo();
+        return buildVisualThumbHtml(info.thumbUrl || info.url, variant) || '<i class="fa-solid fa-circle-user"></i>';
+    }
+    if (source === 'custom') {
+        return buildVisualThumbHtml(s.customIconUrl, variant, false) || '<i class="fa-solid fa-image"></i>';
+    }
+    if (s.iconType === Constants.ICON_TYPES.FONTAWESOME && s.faIconCode) {
+        return s.faIconCode;
+    }
+    const type = getSelectedBuiltinIconType(s);
+    return `<i class="fa-solid ${Constants.ICON_CLASS_MAP[type] || 'fa-star-and-crescent'}"></i>`;
+}
+
+// 生成「面板背景」某一模式的视觉标记
+export function buildPanelBgVisualHtml(mode, settings = null, variant = 'option', charInfo = null, userInfo = null) {
+    const s = settings || getQRSettings();
+    if (mode === Constants.PANEL_BG_MODES.CHARACTER) {
+        const info = charInfo || getCurrentCharacterBackgroundInfo();
+        return buildVisualThumbHtml(info?.thumbUrl || info?.url, variant) || '<i class="fa-solid fa-user"></i>';
+    }
+    if (mode === Constants.PANEL_BG_MODES.USER) {
+        const info = userInfo || getCurrentUserAvatarInfo();
+        return buildVisualThumbHtml(info?.thumbUrl || info?.url, variant) || '<i class="fa-solid fa-circle-user"></i>';
+    }
+    if (mode === Constants.PANEL_BG_MODES.CUSTOM) {
+        return buildVisualThumbHtml(s.panelBgCustomUrl, variant, false) || '<i class="fa-solid fa-link"></i>';
+    }
+    return '<i class="fa-solid fa-image"></i>';
+}
+
+// 同步首次设置栏「按钮图标」下拉菜单：选中态 + 每个选项的真实图标
+export function syncOnboardingIconMenu(settings = null) {
+    const s = settings || getQRSettings();
+    const source = getIconSourceKey(s);
+
+    const chipBtn = document.getElementById(Constants.ID_ONBOARDING_ICON_SOURCE);
+    if (chipBtn) {
+        chipBtn.dataset.iconSource = source;
+        const chipVisual = chipBtn.querySelector('.qr-ob-chip-visual');
+        if (chipVisual) chipVisual.innerHTML = buildIconSourceVisualHtml(s, source, 'chip');
+    }
+
+    const menu = document.getElementById(Constants.ID_ONBOARDING_ICON_MENU);
+    if (menu) {
+        menu.querySelectorAll('.qr-ob-icon-option[data-source]').forEach((opt) => {
+            const optSource = opt.dataset.source;
+            const isActive = optSource === source;
+            opt.classList.toggle('active', isActive);
+            opt.setAttribute('aria-checked', String(isActive));
+            const visual = opt.querySelector('.qr-ob-icon-visual');
+            if (visual) visual.innerHTML = buildIconSourceVisualHtml(s, optSource, 'option');
+        });
+    }
+
+    const builtinMenu = document.getElementById(Constants.ID_ONBOARDING_ICON_BUILTIN_MENU);
+    if (builtinMenu) {
+        const activeType = getSelectedBuiltinIconType(s);
+        builtinMenu.querySelectorAll('[data-builtin-icon]').forEach((item) => {
+            const isActive = item.dataset.builtinIcon === activeType;
+            item.classList.toggle('active', isActive);
+            item.setAttribute('aria-checked', String(isActive));
+        });
+    }
+}
+
+// 同步首次设置栏「面板背景」下拉菜单：选中态 + 真实头像
+export function syncOnboardingAppearanceMenus(settings = null) {
+    const s = settings || getQRSettings();
+    const bgMode = s.panelBgMode || Constants.PANEL_BG_MODES.NONE;
+
+    const bgMenu = document.getElementById(Constants.ID_ONBOARDING_PANEL_BG_MENU);
+    if (bgMenu) {
+        const charInfo = getCurrentCharacterBackgroundInfo();
+        const userInfo = getCurrentUserAvatarInfo();
+        bgMenu.querySelectorAll('[data-bg-mode]').forEach((opt) => {
+            opt.classList.toggle('active', opt.dataset.bgMode === bgMode);
+            const visual = opt.querySelector('.qr-ob-icon-visual');
+            if (visual) {
+                visual.innerHTML = buildPanelBgVisualHtml(opt.dataset.bgMode, s, 'option', charInfo, userInfo);
+            }
+        });
+    }
+
+    syncOnboardingIconMenu(s);
+}
+
+// 同步设置页「按钮图标」页签的来源下拉与对应面板（在首次设置栏切换图标来源后也要保持一致）
+function syncIconSourcePanel(settings) {
+    const sourceSelect = document.getElementById(Constants.ID_ICON_SOURCE_SELECT);
+    if (!sourceSelect) return;
+
+    const key = getIconSourceKey(settings);
+    if (sourceSelect.value !== key) sourceSelect.value = key;
+
+    [
+        ['builtin', Constants.ID_PANEL_BUILTIN],
+        ['character', Constants.ID_PANEL_CHARACTER],
+        ['user', Constants.ID_PANEL_USER],
+        ['custom', Constants.ID_PANEL_CUSTOM],
+    ].forEach(([panelKey, panelId]) => {
+        document.getElementById(panelId)?.classList.toggle('active', panelKey === key);
+    });
+
+    updateBuiltinPreview(getSelectedBuiltinIconType(settings));
 }
 
 // 校验并安全转义背景图 URL，防止注入破坏 CSS 变量
@@ -572,16 +735,16 @@ export function createSettingsHtml() {
                                     </button>
                                     <div id="${Constants.ID_PANEL_BG_MODE_MENU}" class="qr-panel-bg-menu" role="menu" hidden>
                                         <button type="button" class="qr-panel-bg-menu-item" role="menuitemradio" aria-checked="false" data-bg-mode="${Constants.PANEL_BG_MODES.NONE}">
-                                            <i class="fa-solid fa-image"></i><span data-i18n="qra_panel_bg_none_option">不设置背景图（纯色背景）</span>
+                                            <span class="qr-panel-bg-menu-item-visual"></span><span data-i18n="qra_panel_bg_none_option">不设置背景图（纯色背景）</span>
                                         </button>
                                         <button type="button" class="qr-panel-bg-menu-item" role="menuitemradio" aria-checked="false" data-bg-mode="${Constants.PANEL_BG_MODES.CHARACTER}">
-                                            <i class="fa-solid fa-user"></i><span data-i18n="qra_panel_bg_character_option">当前角色卡作为背景图</span>
+                                            <span class="qr-panel-bg-menu-item-visual"></span><span data-i18n="qra_panel_bg_character_option">当前角色卡作为背景图</span>
                                         </button>
                                         <button type="button" class="qr-panel-bg-menu-item" role="menuitemradio" aria-checked="false" data-bg-mode="${Constants.PANEL_BG_MODES.USER}">
-                                            <i class="fa-solid fa-circle-user"></i><span data-i18n="qra_panel_bg_user_option">当前User头像作为背景图</span>
+                                            <span class="qr-panel-bg-menu-item-visual"></span><span data-i18n="qra_panel_bg_user_option">当前User头像作为背景图</span>
                                         </button>
                                         <button type="button" class="qr-panel-bg-menu-item" role="menuitemradio" aria-checked="false" data-bg-mode="${Constants.PANEL_BG_MODES.CUSTOM}">
-                                            <i class="fa-solid fa-link"></i><span data-i18n="qra_panel_bg_custom_option">上传自定义图片（图床链接）</span>
+                                            <span class="qr-panel-bg-menu-item-visual"></span><span data-i18n="qra_panel_bg_custom_option">上传自定义图片（图床链接）</span>
                                         </button>
                                     </div>
                                 </div>
@@ -915,6 +1078,7 @@ export function handleSettingsChange(event) {
         settings.iconType = val;
         settings._builtinIconType = val;
         updateBuiltinPreview(val);
+        syncAppearanceControls('settings');
     }
     else if (id === Constants.ID_BUILTIN_SIZE_SELECT) {
         const isCustom = val === 'custom';
@@ -972,6 +1136,7 @@ export function handleSettingsChange(event) {
         settings.customIconUrl = selectedUrl;
         settings.iconType = Constants.ICON_TYPES.CUSTOM;
         updateCustomPreview(selectedUrl);
+        syncAppearanceControls('settings');
     }
     else if (id === Constants.ID_AUTO_SHRINK_CHECKBOX) {
         settings.autoShrinkEnabled = event.target.checked;
@@ -1456,6 +1621,8 @@ export function setupEventListeners() {
             }
             saveSettings();
             updateIconDisplay();
+            // 同步首次设置栏的图标来源下拉（修复：在设置页切换来源后首次设置栏仍显示旧选项）
+            syncAppearanceControls('settings');
         });
     }
 
@@ -1748,10 +1915,17 @@ function copyThemeTokensToOverlay(targetEl) {
 
 function syncPanelBgMenuActiveState(menu, bgMode) {
     if (!menu) return;
+    const settings = getQRSettings();
+    const charInfo = getCurrentCharacterBackgroundInfo();
+    const userInfo = getCurrentUserAvatarInfo();
     menu.querySelectorAll('[data-bg-mode]').forEach((item) => {
         const active = item.dataset.bgMode === bgMode;
         item.classList.toggle('active', active);
         item.setAttribute('aria-checked', String(active));
+        const visual = item.querySelector('.qr-panel-bg-menu-item-visual');
+        if (visual) {
+            visual.innerHTML = buildPanelBgVisualHtml(item.dataset.bgMode, settings, 'settings', charInfo, userInfo);
+        }
     });
 }
 
@@ -2043,6 +2217,12 @@ export function syncAppearanceControls(source = '') {
     syncPanelBgMenuActiveState(document.getElementById(Constants.ID_PANEL_BG_MODE_MENU), bgMode);
     updatePanelBgModeTrigger(settings, bgInfo);
 
+    // 首次设置栏的下拉菜单（面板背景 / 按钮图标）始终按当前设置刷新：
+    // 即使是在设置页面切换了图标来源，这里也要把首次设置栏的选中态与图标同步过来。
+    syncOnboardingAppearanceMenus(settings);
+    // 反之，在首次设置栏切换图标来源后，设置页「按钮图标」页签也要同步
+    syncIconSourcePanel(settings);
+
     // 2. 首次设置栏控件（若当前存在）
     if (source !== 'onboarding') {
         const obTheme = document.getElementById(Constants.ID_ONBOARDING_THEME_SELECT);
@@ -2061,13 +2241,6 @@ export function syncAppearanceControls(source = '') {
         if (obBlur) {
             obBlur.checked = isBlur;
             obBlur.closest('.qr-ob-toggle-chip')?.classList.toggle('is-checked', isBlur);
-        }
-
-        const obBgMenu = document.getElementById(Constants.ID_ONBOARDING_PANEL_BG_MENU);
-        if (obBgMenu) {
-            obBgMenu.querySelectorAll('.qr-ob-icon-option').forEach((opt) => {
-                opt.classList.toggle('active', opt.dataset.bgMode === bgMode);
-            });
         }
     }
 
@@ -2308,6 +2481,9 @@ export function applyThemeStyles() {
     });
 
     updateThemePreviewMeta(settings, hasValidBg, bgInfo);
+
+    // 聊天/角色卡/Persona 变化后，首次设置栏中的头像与图标选项也要跟着刷新
+    syncOnboardingAppearanceMenus(settings);
 }
 
 // --- 预览更新辅助函数 ---
