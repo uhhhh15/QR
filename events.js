@@ -18,7 +18,7 @@ export function handleRocketButtonClick() {
 export function handleOutsideClick(event) {
     const { menu, rocketButton } = sharedState.domElements;
     // 点击挂载到 body/html 的下拉菜单或模态弹窗时不关闭主菜单
-    if (event.target?.closest?.('.qr-ob-icon-menu, .qr-custom-select-menu, .qr-panel-bg-menu, .qr-panel-bg-modal-overlay, #qr-assistant-modal-overlay')) {
+    if (event.target?.closest?.('.qr-ob-icon-menu, .qr-custom-select-menu, .qr-panel-bg-menu, .qr-panel-bg-modal-overlay, .qr-ob-done-modal-overlay, #qr-assistant-modal-overlay')) {
         return;
     }
     // 点击菜单外部关闭
@@ -129,6 +129,7 @@ function isInChatPage() {
 
     const qrModalOverlay = document.getElementById(Constants.ID_MODAL_OVERLAY);
     if (qrModalOverlay?.classList.contains('visible')) return false;
+    if (document.querySelector('.qr-panel-bg-modal-overlay.visible, .qr-ob-done-modal-overlay.visible')) return false;
 
     return true;
 }
@@ -225,10 +226,10 @@ export function setupEventListeners() {
     const btn = sharedState.domElements.rocketButton;
     if (btn) btn.addEventListener('click', handleRocketButtonClick);
     document.addEventListener('click', handleOutsideClick, true);
-    // ESC 键关闭菜单（若自定义图片弹窗或下拉框处于打开态，优先交由其自身处理）
+    // ESC 键关闭菜单（若自定义图片弹窗、完成设置弹窗或下拉框处于打开态，优先交由其自身处理）
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape' || !sharedState.menuVisible) return;
-        if (document.querySelector('.qr-panel-bg-modal-overlay.visible, .qr-custom-select-menu.is-open, .qr-panel-bg-menu.open, .qr-ob-icon-menu.open')) {
+        if (document.querySelector('.qr-panel-bg-modal-overlay.visible, .qr-ob-done-modal-overlay.visible, .qr-custom-select-menu.is-open, .qr-panel-bg-menu.open, .qr-ob-icon-menu.open')) {
             return;
         }
         setMenuVisible(false);

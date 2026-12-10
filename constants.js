@@ -46,6 +46,7 @@ export const ID_UI_THEME_DROPDOWN = `${EXTENSION_NAME}-ui-theme`;
 
 // 菜单外观：毛玻璃、面板背景与内嵌预览相关 ID
 export const ID_PANEL_GLASS_CHECKBOX = `${EXTENSION_NAME}-panel-glass-enabled`;
+export const ID_QUICK_APPEARANCE_CHECKBOX = `${EXTENSION_NAME}-quick-appearance-enabled`;
 export const ID_PANEL_BG_MODE_SELECT = `${EXTENSION_NAME}-panel-bg-mode`;
 export const ID_PANEL_BG_MODE_TRIGGER = `${EXTENSION_NAME}-panel-bg-mode-trigger`;
 export const ID_PANEL_BG_MODE_MENU = `${EXTENSION_NAME}-panel-bg-mode-menu`;
@@ -192,6 +193,11 @@ export const ID_NEW_VERSION_BADGE = `${EXTENSION_NAME}-new-version-badge`;
 export const ID_VERSION_DISPLAY = `${EXTENSION_NAME}-version-display`;
 export const ID_MODAL_UPDATE = `${EXTENSION_NAME}-modal-update`;
 export const ID_BTN_CONFIRM_UPDATE = `${EXTENSION_NAME}-btn-confirm-update`;
+export const ID_BTN_CANCEL_UPDATE = `${EXTENSION_NAME}-btn-cancel-update`;
+export const ID_UPDATE_FEEDBACK = `${EXTENSION_NAME}-update-feedback`;
+export const ID_UPDATE_RECOVERY = `${EXTENSION_NAME}-update-recovery`;
+export const ID_BTN_COPY_REINSTALL_URL = `${EXTENSION_NAME}-btn-copy-reinstall-url`;
+export const ID_BTN_DELETE_SELF = `${EXTENSION_NAME}-btn-delete-self`;
 
 // 帮助弹窗 ID
 export const ID_MODAL_HELP = `${EXTENSION_NAME}-modal-help`;
@@ -219,6 +225,10 @@ export const ID_ONBOARDING_PANEL_BG_CUSTOM_ROW = `${EXTENSION_NAME}-onboarding-p
 export const ID_ONBOARDING_PANEL_BG_URL = `${EXTENSION_NAME}-onboarding-panel-bg-url`;
 export const ID_ONBOARDING_PANEL_BG_PICKS = `${EXTENSION_NAME}-onboarding-panel-bg-picks`;
 export const ID_ONBOARDING_BTN_DONE = `${EXTENSION_NAME}-onboarding-done`;
+export const ID_ONBOARDING_BTN_COLLAPSE = `${EXTENSION_NAME}-onboarding-collapse`;
+export const ID_ONBOARDING_TOOLBAR = `${EXTENSION_NAME}-onboarding-toolbar`;
+export const ID_ONBOARDING_DONE_MODAL = `${EXTENSION_NAME}-onboarding-done-modal`;
+export const ONBOARDING_DONE_MODAL_IMAGE_URL = 'https://pub.mini-tools.uk/1-day/8b07263a-c7ef-4947-baa3-b2ee73e7f9e5.png';
 export const ID_ONBOARDING_ICON_SOURCE = `${EXTENSION_NAME}-onboarding-icon-source`;
 export const ID_ONBOARDING_ICON_MENU = `${EXTENSION_NAME}-onboarding-icon-menu`;
 export const ID_ONBOARDING_ICON_BUILTIN_MENU = `${EXTENSION_NAME}-onboarding-icon-builtin-menu`;

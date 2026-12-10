@@ -3,8 +3,14 @@ import * as Constants from './constants.js';
 import { sharedState } from './state.js';
 import { fetchQuickReplies } from './api.js';
 import { applyWhitelistDOMChanges } from './whitelist.js';
-import { attachScrollListener, showTooltip, hideTooltip } from './ui.js';
-import { checkForUpdates, performUpdate } from './update.js';
+import { attachScrollListener, showTooltip, hideTooltip, shouldShowOnboardingHeader, syncOnboardingHeaderUI } from './ui.js';
+import {
+    checkForUpdates,
+    performUpdate,
+    performDelete,
+    resolveSelfExtensionInfo,
+    REINSTALL_GIT_URL
+} from './update.js';
 import { Logger, LogLevel, LogCategory } from './logger.js';
 import { translate, getCurrentLocale } from '../../../i18n.js';
 import { user_avatar } from '../../../personas.js';
@@ -957,6 +963,23 @@ export function createSettingsHtml() {
                                 </label>
                             </div>
                         </div>
+
+                        <!-- 第三行：快速外观设置栏开关 -->
+                        <div class="qr-theme-opt-card qr-theme-toggle-card qr-theme-quick-appearance-card">
+                            <div class="qr-theme-opt-main">
+                                <div class="qr-setting-text">
+                                    <h3 class="qr-theme-opt-heading">
+                                        <span data-i18n="qra_card_quick_appearance_title">快速外观设置</span>
+                                        <i class="fa-solid fa-circle-question qr-setting-help-icon" data-help="quickAppearance" data-i18n="[title]qra_help_tooltip" title="查看详细说明"></i>
+                                    </h3>
+                                    <p data-i18n="qra_card_quick_appearance_desc">开启后在菜单面板顶部显示快速外观设置栏</p>
+                                </div>
+                            </div>
+                            <label class="qr-toggle">
+                                <input type="checkbox" id="${Constants.ID_QUICK_APPEARANCE_CHECKBOX}">
+                                <span class="qr-slider"></span>
+                            </label>
+                        </div>
                     </div>
                 </div>
 
@@ -1325,6 +1348,19 @@ export function handleSettingsChange(event) {
         saveSettings();
         return;
     }
+    else if (id === Constants.ID_QUICK_APPEARANCE_CHECKBOX) {
+        const enabled = Boolean(event.target.checked);
+        settings.showQuickAppearanceHeader = enabled;
+        if (enabled) {
+            settings.onboardingHeaderCollapsed = false;
+        } else {
+            settings.onboardingHeaderVersion = Constants.ONBOARDING_HEADER_VERSION;
+            settings.firstTimeSetupPending = false;
+        }
+        syncOnboardingHeaderUI();
+        saveSettings();
+        return;
+    }
 
     updateIconDisplay();
     saveSettings();
@@ -1354,6 +1390,9 @@ export function loadAndApplySettings() {
 
     const backdropCheck = document.getElementById(Constants.ID_BACKDROP_ENABLED_CHECKBOX);
     if(backdropCheck) backdropCheck.checked = settings.enableBackdrop;
+
+    const quickAppearanceCheck = document.getElementById(Constants.ID_QUICK_APPEARANCE_CHECKBOX);
+    if (quickAppearanceCheck) quickAppearanceCheck.checked = shouldShowOnboardingHeader(settings);
 
     const combinedCheck = document.getElementById(Constants.ID_COMBINED_BUTTONS_CHECKBOX);
     if (combinedCheck) {
@@ -1486,7 +1525,8 @@ export function loadAndApplySettings() {
     if (sortBtn) {
         if (settings.enableCustomSort) {
             sortBtn.textContent = translate('已开启自定义排序模式', 'qra_sort_btn_enabled');
-            sortBtn.removeAttribute('data-i18n'); // 移除原先的翻译属性防止覆盖
+            // 改写为对应翻译 key，避免 removeAttribute('data-i18n') 触发酒馆 i18n.js MutationObserver 空值报错
+            sortBtn.setAttribute('data-i18n', 'qra_sort_btn_enabled');
         } else {
             sortBtn.textContent = translate('设置', 'qra_btn_settings');
             sortBtn.setAttribute('data-i18n', 'qra_btn_settings');
@@ -1666,6 +1706,7 @@ export function setupEventListeners() {
     bind(Constants.ID_COMBINED_BUTTONS_CHECKBOX, handleSettingsChange);
     bind(Constants.ID_UI_THEME_DROPDOWN, handleSettingsChange);
     bind(Constants.ID_PANEL_GLASS_CHECKBOX, handleSettingsChange);
+    bind(Constants.ID_QUICK_APPEARANCE_CHECKBOX, handleSettingsChange);
 
     // 菜单面板背景：Context-Using 风格触发器 + 浮层菜单 + 自定义图片弹窗
     const panelBgTrigger = document.getElementById(Constants.ID_PANEL_BG_MODE_TRIGGER);
@@ -2057,7 +2098,7 @@ export function getPanelBgModeMeta(mode, bgInfo = null, settings = null) {
     };
 }
 
-function copyThemeTokensToOverlay(targetEl) {
+export function copyThemeTokensToOverlay(targetEl) {
     if (!targetEl || !document.body) return;
     const computed = window.getComputedStyle(document.body);
     const vars = [
@@ -2395,6 +2436,9 @@ export function syncAppearanceControls(source = '') {
 
         const blurChk = document.getElementById(Constants.ID_BACKDROP_ENABLED_CHECKBOX);
         if (blurChk) blurChk.checked = isBlur;
+
+        const quickAppearanceChk = document.getElementById(Constants.ID_QUICK_APPEARANCE_CHECKBOX);
+        if (quickAppearanceChk) quickAppearanceChk.checked = shouldShowOnboardingHeader(settings);
     }
 
     syncPanelBgMenuActiveState(document.getElementById(Constants.ID_PANEL_BG_MODE_MENU), bgMode);
@@ -3121,9 +3165,153 @@ function escapeUpdateHtml(text) {
         .replace(/'/g, '&#39;');
 }
 
+async function copyTextToClipboard(text) {
+    try {
+        if (window.isSecureContext && navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(text);
+            return true;
+        }
+    } catch (e) {}
+
+    try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.setAttribute('readonly', '');
+        textarea.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;pointer-events:none;';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        textarea.setSelectionRange(0, textarea.value.length);
+        const copied = document.execCommand('copy');
+        textarea.remove();
+        return Boolean(copied);
+    } catch (e) {
+        return false;
+    }
+}
+
+function formatUpdateFailureMessage(res, localVersion, latestVersion) {
+    const code = res?.code || 'HTTP_ERROR';
+    const statusLabel = res?.httpStatus ? `HTTP ${res.httpStatus}` : '';
+    const detail = res?.serverMessage ? `：${res.serverMessage}` : '';
+
+    switch (code) {
+        case 'FORBIDDEN':
+            return translate(
+                '更新失败（HTTP 403）：当前账号没有管理员权限，无法更新全局扩展。请联系管理员操作，或将插件安装到个人扩展目录。',
+                'qra_update_err_forbidden'
+            );
+        case 'NOT_THIRD_PARTY':
+            return translate(
+                '更新失败：当前插件位于酒馆内置扩展目录，不支持通过扩展接口自动更新或删除，请手动替换或改为通过第三方扩展安装。',
+                'qra_update_err_not_third_party'
+            );
+        case 'NOT_FOUND':
+        case 'AMBIGUOUS':
+            return translate(
+                '更新失败：未能精准定位当前 QR 助手目录，可能已被移动或存在重复目录。请前往【管理扩展程序】手动处理。',
+                'qra_update_err_not_found'
+            );
+        case 'STALE_REMOTE':
+            return translate(
+                '当前绑定的远程仓库未同步到最新版本（本地版本仍低于远程最新），建议直接使用下方方案删除后通过官方链接重装。',
+                'qra_update_err_stale_remote'
+            ) + ` (${res?.diskVersion || localVersion} -> ${latestVersion})`;
+        case 'CONFLICT':
+            return translate(
+                '更新失败（HTTP 409）：当前有其他扩展更新任务正在进行，请稍后重试。',
+                'qra_update_err_conflict'
+            );
+        case 'TIMEOUT':
+            return translate(
+                '更新失败：服务端更新超时或被中断，请稍后重试，或使用下方方案删除重装。',
+                'qra_update_err_timeout'
+            ) + (statusLabel ? ` (${statusLabel})` : '');
+        case 'NETWORK_ERROR':
+            return translate(
+                '更新失败：无法连接到酒馆后台服务，请确认酒馆仍在运行后重试。',
+                'qra_update_err_network'
+            );
+        case 'DISCOVER_FAILED':
+            return translate(
+                '更新失败：无法读取酒馆扩展列表，请刷新页面后重试。',
+                'qra_update_err_discover'
+            ) + (statusLabel ? ` (${statusLabel})` : '');
+        case 'SERVER_ERROR':
+            if (res?.serverMessage) {
+                return translate('更新失败（HTTP 500）', 'qra_update_err_server_prefix') + detail;
+            }
+            return translate(
+                '更新失败（HTTP 500）：服务端执行 Git 更新失败，常见原因为本地文件冲突/被修改、仓库状态异常或瞬时网络波动。可先重试一次，或直接使用下方方案删除后重装。',
+                'qra_update_err_server'
+            );
+        default:
+            return translate(
+                '更新失败，请查看控制台日志，或使用下方方案删除后重装。',
+                'qra_update_err_generic'
+            ) + (statusLabel ? ` (${statusLabel})` : '') + detail;
+    }
+}
+
+function formatDeleteFailureMessage(res) {
+    const code = res?.code || 'HTTP_ERROR';
+    const statusLabel = res?.httpStatus ? `HTTP ${res.httpStatus}` : '';
+    const detail = res?.serverMessage ? `：${res.serverMessage}` : '';
+
+    switch (code) {
+        case 'FORBIDDEN':
+            return translate(
+                '删除失败（HTTP 403）：当前账号没有管理员权限，无法删除全局扩展。请联系管理员或手动删除扩展目录。',
+                'qra_delete_err_forbidden'
+            );
+        case 'NOT_THIRD_PARTY':
+            return translate(
+                '删除失败：当前插件位于酒馆内置扩展目录，不支持自动删除，请手动清理。',
+                'qra_delete_err_not_third_party'
+            );
+        case 'AMBIGUOUS':
+            return translate(
+                '删除已取消：检测到多个候选目录，为防止误删已中止操作。请前往【管理扩展程序】手动删除。',
+                'qra_delete_err_ambiguous'
+            );
+        case 'NOT_FOUND':
+            return translate(
+                '未能找到要删除的目录（可能已被删除），请刷新页面后使用重装链接重新安装。',
+                'qra_delete_err_not_found'
+            );
+        case 'SERVER_ERROR':
+            return translate(
+                '删除失败（HTTP 500）：服务端删除目录出错（Windows 下可能是 .git 文件被占用导致），请到酒馆【管理扩展程序】或本地扩展目录手动删除后再重新安装。',
+                'qra_delete_err_server'
+            );
+        case 'NETWORK_ERROR':
+            return translate(
+                '删除失败：无法连接到酒馆后台服务，请确认酒馆仍在运行。',
+                'qra_delete_err_network'
+            );
+        default:
+            return translate(
+                '删除失败，请前往酒馆【管理扩展程序】手动删除后再重新安装。',
+                'qra_delete_err_generic'
+            ) + (statusLabel ? ` (${statusLabel})` : '') + detail;
+    }
+}
+
+function canOfferAutoDelete(code) {
+    return ![
+        'FORBIDDEN',
+        'NOT_THIRD_PARTY',
+        'NOT_FOUND',
+        'AMBIGUOUS',
+        'NETWORK_ERROR',
+        'DISCOVER_FAILED'
+    ].includes(code);
+}
+
 function createUpdateModalHtml(localVersion, latestVersion) {
     const safeLocal = escapeUpdateHtml(localVersion || 'Unknown');
     const safeLatest = escapeUpdateHtml(latestVersion || 'Unknown');
+    const safeReinstallUrl = escapeUpdateHtml(REINSTALL_GIT_URL);
     return `
     <div class="qr-modal-box" id="${Constants.ID_MODAL_UPDATE}">
         <div class="qr-modal-header" data-i18n="qra_modal_update_title">插件更新</div>
@@ -3137,10 +3325,23 @@ function createUpdateModalHtml(localVersion, latestVersion) {
                 <span class="qr-update-version-value is-latest">${safeLatest}</span>
             </div>
         </div>
-        <div class="qr-update-tip" data-i18n="qra_update_tip">如果更新失败，可以在酒馆扩展页面的【管理扩展程序】列表中手动更新QR助手。如果依然更新失败，则可以尝试删除重装来使用最新版本插件。</div>
+        <div class="qr-update-tip">
+            <p class="qr-update-tip-text" data-i18n="qra_update_tip">如果更新失败，可以在酒馆扩展页面的【管理扩展程序】列表中手动更新 QR 助手；或者可以直接删除 QR 助手，再使用下方链接重新安装，即可以更新至最新版本（重装不会丢失现有配置）。</p>
+            <div class="qr-update-url-row">
+                <code class="qr-update-url-code">${safeReinstallUrl}</code>
+                <button type="button" id="${Constants.ID_BTN_COPY_REINSTALL_URL}" class="menu_button qr-update-copy-btn" data-i18n="qra_btn_copy">复制</button>
+            </div>
+            <p class="qr-update-baibao-note" data-i18n="qra_update_baibao_note">更新失败和是否安装柏宝箱/柏宝库插件无关系，不用特意下载柏宝系列。</p>
+        </div>
+        <div id="${Constants.ID_UPDATE_FEEDBACK}" class="qr-update-feedback" hidden></div>
+        <div id="${Constants.ID_UPDATE_RECOVERY}" class="qr-update-recovery" hidden>
+            <div class="qr-update-recovery-desc" data-i18n="qra_update_recovery_desc">自动更新失败，可以直接删掉当前旧版再粘贴链接重装（原有配置不会丢失）：</div>
+            <button type="button" id="${Constants.ID_BTN_DELETE_SELF}" class="menu_button qr-btn-danger" data-i18n="qra_btn_copy_and_delete">复制链接并立即删除</button>
+            <div class="qr-update-recovery-hint" data-i18n="qra_update_recovery_hint">点击后会自动复制重装链接，删除完成并刷新页面后，在酒馆【安装扩展】粘贴链接即可安装最新版本。</div>
+        </div>
         <div class="qr-modal-footer">
-            <button id="${Constants.ID_BTN_CONFIRM_UPDATE}" class="menu_button primary" data-i18n="qra_btn_update_now">立即更新</button>
-            <button class="menu_button" onclick="document.getElementById('${Constants.ID_MODAL_OVERLAY}').classList.remove('visible')" data-i18n="qra_btn_cancel">取消</button>
+            <button type="button" id="${Constants.ID_BTN_CONFIRM_UPDATE}" class="menu_button primary" data-i18n="qra_btn_update_now">立即更新</button>
+            <button type="button" id="${Constants.ID_BTN_CANCEL_UPDATE}" class="menu_button" data-i18n="qra_btn_cancel">取消</button>
         </div>
     </div>`;
 }
@@ -3161,26 +3362,174 @@ function showUpdateModal() {
     });
 
     const btnUpdate = document.getElementById(Constants.ID_BTN_CONFIRM_UPDATE);
+    const btnCancel = document.getElementById(Constants.ID_BTN_CANCEL_UPDATE);
+    const btnCopyUrl = document.getElementById(Constants.ID_BTN_COPY_REINSTALL_URL);
+    const btnDeleteSelf = document.getElementById(Constants.ID_BTN_DELETE_SELF);
+    const feedbackEl = document.getElementById(Constants.ID_UPDATE_FEEDBACK);
+    const recoveryEl = document.getElementById(Constants.ID_UPDATE_RECOVERY);
+    const urlCodeEl = overlay.querySelector('.qr-update-url-code');
+
+    let isBusy = false;
+    let copyResetTimer = null;
+
+    const flashCopyButton = (copied) => {
+        if (!btnCopyUrl) return;
+        if (copyResetTimer) {
+            clearTimeout(copyResetTimer);
+            copyResetTimer = null;
+        }
+        if (copied) {
+            btnCopyUrl.textContent = translate('已复制', 'qra_btn_copied');
+            btnCopyUrl.classList.add('copied');
+        } else {
+            btnCopyUrl.textContent = translate('请手动复制', 'qra_btn_copy_manual');
+            btnCopyUrl.classList.remove('copied');
+            if (urlCodeEl && window.getSelection) {
+                const range = document.createRange();
+                range.selectNodeContents(urlCodeEl);
+                const sel = window.getSelection();
+                sel?.removeAllRanges();
+                sel?.addRange(range);
+            }
+        }
+        copyResetTimer = setTimeout(() => {
+            copyResetTimer = null;
+            if (!btnCopyUrl.isConnected) return;
+            btnCopyUrl.textContent = translate('复制', 'qra_btn_copy');
+            btnCopyUrl.classList.remove('copied');
+        }, 1800);
+    };
+
+    const setFeedback = (type, message) => {
+        if (!feedbackEl) return;
+        feedbackEl.className = `qr-update-feedback is-${type}`;
+        feedbackEl.textContent = message;
+        feedbackEl.hidden = false;
+    };
+
+    const setButtonsBusy = (busy) => {
+        isBusy = busy;
+        if (btnUpdate) btnUpdate.disabled = busy;
+        if (btnCancel) btnCancel.disabled = busy;
+        if (btnDeleteSelf) btnDeleteSelf.disabled = busy;
+    };
+
+    if (btnCancel) {
+        btnCancel.onclick = () => {
+            if (isBusy) return;
+            overlay.classList.remove('visible');
+        };
+    }
+
+    if (btnCopyUrl) {
+        btnCopyUrl.onclick = async () => {
+            const copied = await copyTextToClipboard(REINSTALL_GIT_URL);
+            flashCopyButton(copied);
+        };
+    }
+
     if (btnUpdate) {
         btnUpdate.onclick = async () => {
-            if (confirm(translate('更新操作将刷新页面，请确保已保存对话。\n确定更新吗？', 'qra_confirm_update'))) {
-                btnUpdate.disabled = true;
-                btnUpdate.textContent = translate("更新中...", 'qra_updating');
-                try {
-                    const res = await performUpdate();
-                    if (res.ok) {
-                        alert(translate('更新指令已发送，页面即将刷新。', 'qra_alert_update_sent'));
-                        setTimeout(() => location.reload(), 2000);
-                    } else {
-                        alert(translate('更新失败，请查看控制台日志。', 'qra_alert_update_failed'));
-                        btnUpdate.disabled = false;
-                        btnUpdate.textContent = translate("立即更新", 'qra_btn_update_now');
-                    }
-                } catch (e) {
-                    alert(translate('更新请求发生错误: ', 'qra_alert_update_error') + e);
-                    btnUpdate.disabled = false;
-                    btnUpdate.textContent = translate("立即更新", 'qra_btn_update_now');
+            if (isBusy) return;
+            if (!confirm(translate('更新操作将刷新页面，请确保已保存对话。\n确定更新吗？', 'qra_confirm_update'))) {
+                return;
+            }
+
+            setButtonsBusy(true);
+            btnUpdate.textContent = translate('更新中...', 'qra_updating');
+            if (feedbackEl) feedbackEl.hidden = true;
+
+            try {
+                const res = await performUpdate(latestVersion);
+                if (res.ok) {
+                    if (recoveryEl) recoveryEl.hidden = true;
+                    const successText = res.code === 'ALREADY_UP_TO_DATE'
+                        ? translate('本地文件已是最新，页面即将刷新...', 'qra_alert_update_already_latest')
+                        : (
+                            translate('更新成功，页面即将刷新...', 'qra_alert_update_success')
+                            + (res.shortCommitHash ? ` (${res.shortCommitHash})` : '')
+                        );
+                    setFeedback('success', successText);
+                    setTimeout(() => location.reload(), 1500);
+                    return;
                 }
+
+                setFeedback('error', formatUpdateFailureMessage(res, localVersion, latestVersion));
+                if (recoveryEl) {
+                    recoveryEl.hidden = !canOfferAutoDelete(res.code);
+                }
+                setButtonsBusy(false);
+                btnUpdate.textContent = translate('重试更新', 'qra_btn_retry_update');
+            } catch (e) {
+                setFeedback('error', translate('更新请求发生错误: ', 'qra_alert_update_error') + (e?.message || e));
+                if (recoveryEl) recoveryEl.hidden = false;
+                setButtonsBusy(false);
+                btnUpdate.textContent = translate('重试更新', 'qra_btn_retry_update');
+            }
+        };
+    }
+
+    if (btnDeleteSelf) {
+        btnDeleteSelf.onclick = async () => {
+            if (isBusy) return;
+
+            // 先在用户点击手势内复制重装链接，避免 confirm() 阻塞后部分浏览器拒绝剪贴板写入
+            const copied = await copyTextToClipboard(REINSTALL_GIT_URL);
+            if (copied) {
+                flashCopyButton(true);
+            }
+
+            // 严格预检当前自身目录，确认目标唯一且可删除，再弹确认框
+            setButtonsBusy(true);
+            const located = await resolveSelfExtensionInfo({ strict: true });
+            if (!located.ok) {
+                setFeedback('error', formatDeleteFailureMessage(located));
+                setButtonsBusy(false);
+                return;
+            }
+
+            const scopeText = located.isGlobal
+                ? translate('全局扩展', 'qra_ext_scope_global')
+                : translate('个人扩展', 'qra_ext_scope_local');
+            const copyHint = copied
+                ? translate('重装链接已自动复制到剪贴板：', 'qra_confirm_delete_copied')
+                : translate('自动复制受限，请先记住或手动复制重装链接：', 'qra_confirm_delete_copy_failed');
+
+            const confirmMsg =
+                `${translate('即将删除当前 QR 助手目录：', 'qra_confirm_delete_target')}${located.folderPath}（${scopeText}）\n`
+                + `${translate('你的白名单、主题、图标等配置不会丢失。', 'qra_confirm_delete_keep_settings')}\n\n`
+                + `${copyHint}\n${REINSTALL_GIT_URL}\n\n`
+                + `${translate('删除完成后页面将刷新，请前往酒馆【安装扩展】粘贴链接重新安装。\n确定立即删除吗？', 'qra_confirm_delete_proceed')}`;
+
+            if (!confirm(confirmMsg)) {
+                setButtonsBusy(false);
+                return;
+            }
+
+            btnDeleteSelf.textContent = translate('删除中...', 'qra_deleting');
+            try {
+                const delRes = await performDelete();
+                if (delRes.ok) {
+                    setFeedback('success', translate('已删除旧版 QR 助手，页面即将刷新...', 'qra_delete_success_inline'));
+                    const doneMsg =
+                        `${translate('已删除当前 QR 助手：', 'qra_alert_delete_done_prefix')}${delRes.extensionInfo?.folderPath || located.folderPath}\n\n`
+                        + `${copied
+                            ? translate('重装链接已复制到剪贴板：', 'qra_confirm_delete_copied')
+                            : translate('请复制以下链接用于重装：', 'qra_alert_delete_copy_manual')}\n`
+                        + `${REINSTALL_GIT_URL}\n\n`
+                        + `${translate('点击确定后将刷新页面，刷新后请在酒馆【安装扩展】中粘贴该链接重新安装（原有配置不会丢失）。', 'qra_alert_delete_done_next')}`;
+                    alert(doneMsg);
+                    location.reload();
+                    return;
+                }
+
+                setFeedback('error', formatDeleteFailureMessage(delRes));
+                setButtonsBusy(false);
+                btnDeleteSelf.textContent = translate('复制链接并立即删除', 'qra_btn_copy_and_delete');
+            } catch (e) {
+                setFeedback('error', translate('删除请求发生错误: ', 'qra_alert_delete_error') + (e?.message || e));
+                setButtonsBusy(false);
+                btnDeleteSelf.textContent = translate('复制链接并立即删除', 'qra_btn_copy_and_delete');
             }
         };
     }
@@ -3633,7 +3982,8 @@ export function openSortModal() {
         if (mainSortBtn) {
             if (settings.enableCustomSort) {
                 mainSortBtn.textContent = translate('已开启自定义排序模式', 'qra_sort_btn_enabled');
-                mainSortBtn.removeAttribute('data-i18n');
+                // 改写为对应翻译 key，避免 removeAttribute('data-i18n') 触发酒馆 i18n.js MutationObserver 空值报错
+                mainSortBtn.setAttribute('data-i18n', 'qra_sort_btn_enabled');
             } else {
                 mainSortBtn.textContent = translate('设置', 'qra_btn_settings');
                 mainSortBtn.setAttribute('data-i18n', 'qra_btn_settings');
@@ -4224,6 +4574,11 @@ function createSettingHelpModalHtml(helpKey) {
         defaultTitle = '菜单面板背景';
         contentI18n = 'qra_setting_help_panel_bg';
         defaultContent = '允许为菜单面板本体叠加底图，提供四种模式：\n\n1. 不设置背景图（纯色背景）：仅显示所选 UI 主题配色与纹理。\n2. 当前角色卡作为背景图：自动读取当前聊天角色的高清头像作为菜单底图，切换角色时自动更新。\n3. 当前User头像作为背景图：自动读取当前用户（Persona）的高清头像作为菜单底图，切换 Persona 时自动更新。\n4. 上传自定义图片（图床链接）：点击后在弹窗中粘贴图片直链，或快捷选用在「按钮图标」页面保存过的自定义图标。\n\n搭配「菜单毛玻璃效果」开启时，底图会柔焦雾化并与主题色调自然融合，兼顾美观与按钮文字可读性。';
+    } else if (helpKey === 'quickAppearance') {
+        titleI18n = 'qra_card_quick_appearance_title';
+        defaultTitle = '快速外观设置';
+        contentI18n = 'qra_setting_help_quick_appearance';
+        defaultContent = '开启该开关后，QR助手菜单面板顶部将始终显示「快速外观设置」栏，方便您随时直接切换 UI 主题、面板背景、按钮图标、毛玻璃与聊天背景模糊。\n\n所有 UI 设置项修改后都会实时自动保存生效，无需点击【完成设置】按钮；若需临时腾出空间，也可点击该区域右上角的折叠图标将其收起。\n\n点击【完成设置】按钮或关闭本开关后，该设置栏将不再显示。';
     } else if (helpKey === 'sort') {
         titleI18n = 'qra_card_sort_title';
         defaultTitle = '菜单按钮排序';

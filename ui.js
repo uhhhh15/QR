@@ -4,7 +4,7 @@ import { fetchQuickReplies } from './api.js';
 import { sharedState } from './state.js';
 import { applyWhitelistDOMChanges } from './whitelist.js';
 import { Logger, LogCategory } from './logger.js';
-import { saveSettings, applyThemeStyles, applyThemeWithRipple, updateIconDisplay, buildThemeOptionsHtml, syncAppearanceControls, openPanelBgCustomModal } from './settings.js';
+import { saveSettings, applyThemeStyles, applyThemeWithRipple, updateIconDisplay, buildThemeOptionsHtml, syncAppearanceControls, openPanelBgCustomModal, copyThemeTokensToOverlay } from './settings.js';
 import { enhanceSettingsSelects, closeAllSettingsSelects, destroySettingsSelects } from './custom-select.js';
 import { translate } from '../../../i18n.js';
 
@@ -351,19 +351,10 @@ export function updateMenuVisibilityUI() {
 
         // 先在隐藏状态下渲染内容，再显示菜单，避免首次打开时出现"由小变大"的视觉跳变
         try {
-            const parsedOnboardingVersion = Number(settings?.onboardingHeaderVersion);
-            const seenOnboardingVersion = Number.isFinite(parsedOnboardingVersion) ? parsedOnboardingVersion : 0;
-            if (seenOnboardingVersion < Constants.ONBOARDING_HEADER_VERSION) {
+            if (shouldShowOnboardingHeader(settings)) {
                 renderOnboardingHeader(menu, settings);
             } else {
-                const header = document.getElementById(Constants.ID_ONBOARDING_HEADER);
-                if (header) {
-                    destroySettingsSelects(header);
-                    header.remove();
-                }
-                document.getElementById(Constants.ID_ONBOARDING_ICON_MENU)?.remove();
-                document.getElementById(Constants.ID_ONBOARDING_ICON_BUILTIN_MENU)?.remove();
-                document.getElementById(Constants.ID_ONBOARDING_PANEL_BG_MENU)?.remove();
+                removeOnboardingHeader();
             }
 
             const { scripts, standard } = fetchQuickReplies();
@@ -491,6 +482,199 @@ export function showTooltip(e, reply, hideLabel = false) {
 export function hideTooltip() {
     const el = getTooltipElement();
     el.classList.remove('visible');
+}
+
+/**
+ * 检测当前是否为电脑端设备（用于决定是否展示双击 Ctrl 快捷提示，以及在手机/平板端隐藏副标题）
+ */
+function isDesktopDevice() {
+    if (navigator.userAgentData?.mobile === true) return false;
+    const ua = navigator.userAgent || '';
+    if (/Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini|Mobile|Tablet|HarmonyOS|Silk|Kindle|PlayBook/i.test(ua)) {
+        return false;
+    }
+    // iPadOS 桌面模式会伪装成 MacIntel，但具备多点触控
+    if (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) {
+        return false;
+    }
+    if (typeof window.matchMedia === 'function') {
+        const isCoarsePrimary = window.matchMedia('(pointer: coarse)').matches;
+        const noHover = window.matchMedia('(hover: none)').matches;
+        const hasFinePointer = window.matchMedia('(any-pointer: fine)').matches;
+        if ((isCoarsePrimary && !hasFinePointer) || (isCoarsePrimary && noHover)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * 按当前设备类型同步 #qr-assistant-onboarding-header 的桌面端标记与 Ctrl 快捷提示节点
+ */
+function syncOnboardingDesktopState(header) {
+    if (!header) return;
+    const isDesktop = isDesktopDevice();
+    header.classList.toggle('qr-ob-is-desktop', isDesktop);
+
+    const subtitleEl = header.querySelector('.qr-ob-subtitle');
+    if (!subtitleEl) return;
+
+    const existingHint = subtitleEl.querySelector('.qr-ob-shortcut-hint');
+    if (isDesktop) {
+        if (!existingHint) {
+            const hintEl = document.createElement('span');
+            hintEl.className = 'qr-ob-shortcut-hint';
+            hintEl.textContent = translate('你可以双击 Ctrl 键快速打开/关闭该菜单哦！', 'qra_onboarding_desktop_ctrl_hint');
+            subtitleEl.appendChild(hintEl);
+        }
+    } else if (existingHint) {
+        existingHint.remove();
+    }
+}
+
+/**
+ * 判断当前是否应在菜单面板顶部显示「快速外观设置」栏
+ */
+export function shouldShowOnboardingHeader(settings) {
+    if (!settings) return false;
+    if (settings.showQuickAppearanceHeader === true) return true;
+    const parsedOnboardingVersion = Number(settings.onboardingHeaderVersion);
+    const seenOnboardingVersion = Number.isFinite(parsedOnboardingVersion) ? parsedOnboardingVersion : 0;
+    return seenOnboardingVersion < Constants.ONBOARDING_HEADER_VERSION;
+}
+
+let activeOnboardingCleanup = null;
+
+function cleanupOnboardingResources() {
+    if (typeof activeOnboardingCleanup === 'function') {
+        const fn = activeOnboardingCleanup;
+        activeOnboardingCleanup = null;
+        fn();
+        return;
+    }
+    closeAllOnboardingPopovers();
+    closeAllSettingsSelects();
+    const header = document.getElementById(Constants.ID_ONBOARDING_HEADER);
+    if (header) destroySettingsSelects(header);
+    document.getElementById(Constants.ID_ONBOARDING_ICON_MENU)?.remove();
+    document.getElementById(Constants.ID_ONBOARDING_ICON_BUILTIN_MENU)?.remove();
+    document.getElementById(Constants.ID_ONBOARDING_PANEL_BG_MENU)?.remove();
+}
+
+export function removeOnboardingHeader() {
+    cleanupOnboardingResources();
+    const header = document.getElementById(Constants.ID_ONBOARDING_HEADER);
+    if (header) header.remove();
+}
+
+export function syncOnboardingHeaderUI() {
+    const menu = sharedState.domElements.menu || document.getElementById(Constants.ID_MENU);
+    const settings = window.SillyTavern?.getContext?.()?.extensionSettings?.[Constants.EXTENSION_NAME];
+    if (!menu || !settings) return;
+
+    if (shouldShowOnboardingHeader(settings)) {
+        if (sharedState.menuVisible) {
+            renderOnboardingHeader(menu, settings);
+        }
+    } else {
+        removeOnboardingHeader();
+    }
+}
+
+function applyOnboardingCollapsedState(header, isCollapsed) {
+    if (!header) return;
+    header.classList.toggle('is-collapsed', isCollapsed);
+    const btnCollapse = header.querySelector(`#${Constants.ID_ONBOARDING_BTN_COLLAPSE}`);
+    if (btnCollapse) {
+        const label = isCollapsed
+            ? translate('展开快速外观设置', 'qra_onboarding_expand')
+            : translate('折叠快速外观设置', 'qra_onboarding_collapse');
+        btnCollapse.setAttribute('aria-expanded', String(!isCollapsed));
+        btnCollapse.title = label;
+        btnCollapse.setAttribute('aria-label', label);
+    }
+}
+
+/**
+ * 显示「完成设置」自定义弹窗（挂载到 <html> 直下，避免被短菜单或酒馆主题 transform 裁切）
+ */
+function showOnboardingCompleteModal() {
+    document.getElementById(Constants.ID_ONBOARDING_DONE_MODAL)?.remove();
+    const previousFocus = document.activeElement;
+
+    const overlay = document.createElement('div');
+    overlay.id = Constants.ID_ONBOARDING_DONE_MODAL;
+    overlay.className = 'qr-ob-done-modal-overlay';
+    overlay.innerHTML = `
+        <div class="qr-ob-done-modal-box" role="dialog" aria-modal="true" aria-labelledby="${Constants.ID_ONBOARDING_DONE_MODAL}-title">
+            <div class="qr-ob-done-modal-header">
+                <div class="qr-ob-done-modal-title-wrap">
+                    <i class="fa-solid fa-circle-check qr-ob-done-modal-icon" aria-hidden="true"></i>
+                    <span id="${Constants.ID_ONBOARDING_DONE_MODAL}-title">${translate('设置已完成', 'qra_onboarding_complete_title')}</span>
+                </div>
+                <button type="button" class="qr-ob-done-modal-close" data-action="close" title="${translate('关闭', 'qra_title_close')}" aria-label="${translate('关闭', 'qra_title_close')}">&times;</button>
+            </div>
+            <div class="qr-ob-done-modal-body">
+                <p>${translate('已完成UI设置，该UI设置菜单栏将不再显示。', 'qra_onboarding_done_modal_p1')}</p>
+                <p>${translate('如果您想要再次修改菜单UI主题，可以点击酒馆顶部菜单栏的 <i class="fa-solid fa-cubes"></i> 扩展管理图标，找到 <strong>【QR助手】</strong>，切换到 <strong>"UI主题"</strong> 页面进行调整。', 'qra_onboarding_done_modal_p2')}</p>
+                <p>${translate('最后，如果您希望该UI设置菜单栏可以始终显示在菜单面板上面方便调整，则可以开启"UI主题"中的【快速外观设置】开关！（UI设置都是实时自动保存生效的，无需点击【完成设置】按钮）。', 'qra_onboarding_done_modal_p3')}</p>
+                ${Constants.ONBOARDING_DONE_MODAL_IMAGE_URL ? `
+                <div class="qr-ob-done-modal-media">
+                    <img class="qr-ob-done-modal-image" src="${escapeAttr(Constants.ONBOARDING_DONE_MODAL_IMAGE_URL)}" alt="" loading="eager" referrerpolicy="no-referrer">
+                </div>` : ''}
+            </div>
+            <div class="qr-ob-done-modal-footer">
+                <button type="button" class="qr-ob-done-modal-btn" data-action="close">${translate('知道了', 'qra_onboarding_got_it')}</button>
+            </div>
+        </div>
+    `;
+
+    document.documentElement.appendChild(overlay);
+    copyThemeTokensToOverlay(overlay);
+    const modalImg = overlay.querySelector('.qr-ob-done-modal-image');
+    modalImg?.addEventListener('error', () => {
+        modalImg.closest('.qr-ob-done-modal-media')?.remove();
+    });
+    void overlay.offsetWidth;
+    overlay.classList.add('visible');
+
+    let closed = false;
+    const finish = () => {
+        if (closed) return;
+        closed = true;
+        document.removeEventListener('keydown', onKey, true);
+        overlay.classList.remove('visible');
+        setTimeout(() => overlay.remove(), 160);
+        if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    };
+
+    const onKey = (event) => {
+        if (event.key === 'Escape' || event.key === 'Enter') {
+            event.preventDefault();
+            event.stopPropagation();
+            finish();
+        }
+    };
+
+    overlay.querySelectorAll('[data-action="close"]').forEach((btn) => {
+        btn.addEventListener('click', (event) => {
+            event.stopPropagation();
+            finish();
+        });
+    });
+    overlay.addEventListener('click', (event) => {
+        event.stopPropagation();
+        if (event.target === overlay) finish();
+    });
+    overlay.addEventListener('pointerdown', (event) => event.stopPropagation());
+    overlay.addEventListener('mousedown', (event) => event.stopPropagation());
+    overlay.addEventListener('touchstart', (event) => event.stopPropagation(), { passive: true });
+    overlay.addEventListener('wheel', (event) => event.stopPropagation(), { passive: true });
+    document.addEventListener('keydown', onKey, true);
+
+    setTimeout(() => {
+        overlay.querySelector('.qr-ob-done-modal-btn')?.focus({ preventScroll: true });
+    }, 30);
 }
 
 /**
@@ -660,10 +844,21 @@ function escapeAttr(text) {
  * @param {Object} settings 设置对象
  */
 function renderOnboardingHeader(menuContainer, settings) {
-    if (document.getElementById(Constants.ID_ONBOARDING_HEADER)) return;
+    const existingHeader = document.getElementById(Constants.ID_ONBOARDING_HEADER);
+    if (existingHeader) {
+        syncOnboardingDesktopState(existingHeader);
+        applyOnboardingCollapsedState(existingHeader, Boolean(settings.onboardingHeaderCollapsed));
+        syncAppearanceControls('onboarding');
+        return;
+    }
 
     const header = document.createElement('div');
     header.id = Constants.ID_ONBOARDING_HEADER;
+
+    const showDesktopShortcutHint = isDesktopDevice();
+    const isCollapsed = Boolean(settings.onboardingHeaderCollapsed);
+    header.classList.toggle('qr-ob-is-desktop', showDesktopShortcutHint);
+    header.classList.toggle('is-collapsed', isCollapsed);
 
     const currentTheme = settings.uiTheme || Constants.UI_THEMES.LIGHT;
     const optionsHtml = buildThemeOptionsHtml(currentTheme, { useDataI18n: false });
@@ -671,6 +866,9 @@ function renderOnboardingHeader(menuContainer, settings) {
     const isBlur = Boolean(settings.enableBackdrop);
     const isPanelGlass = Boolean(settings.panelGlassEnabled);
     const currentBgMode = settings.panelBgMode || Constants.PANEL_BG_MODES.NONE;
+    const collapseLabel = isCollapsed
+        ? translate('展开快速外观设置', 'qra_onboarding_expand')
+        : translate('折叠快速外观设置', 'qra_onboarding_collapse');
 
     // 各菜单选项的图标（头像 / 内置图标）由 syncAppearanceControls 实时填充，这里只保留占位节点
     const builtinOptionsHtml = Constants.BUILTIN_ICON_OPTIONS.map((opt) => `
@@ -685,86 +883,96 @@ function renderOnboardingHeader(menuContainer, settings) {
                 <span class="qr-ob-title-badge" aria-hidden="true"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
                 <div class="qr-ob-title-text">
                     <strong>${translate('快速外观设置', 'qra_onboarding_theme')}</strong>
-                    <span class="qr-ob-subtitle">${translate('选好喜欢的外观，随时可在设置中调整', 'qra_onboarding_subtitle')}</span>
+                    <span class="qr-ob-subtitle">
+                        <span class="qr-ob-subtitle-text">${translate('选好喜欢的外观，随时可在设置中调整', 'qra_onboarding_subtitle')}</span>
+                        ${showDesktopShortcutHint ? `<span class="qr-ob-shortcut-hint">${translate('你可以双击 Ctrl 键快速打开/关闭该菜单哦！', 'qra_onboarding_desktop_ctrl_hint')}</span>` : ''}
+                    </span>
                 </div>
             </div>
-            <button type="button" id="${Constants.ID_ONBOARDING_BTN_DONE}" class="qr-ob-btn">
-                <i class="fa-solid fa-check"></i>
-                <span>${translate('完成设置', 'qra_onboarding_done')}</span>
-            </button>
+            <div class="qr-ob-top-actions">
+                <button type="button" id="${Constants.ID_ONBOARDING_BTN_DONE}" class="qr-ob-btn">
+                    <i class="fa-solid fa-check"></i>
+                    <span>${translate('完成设置', 'qra_onboarding_done')}</span>
+                </button>
+                <button type="button" id="${Constants.ID_ONBOARDING_BTN_COLLAPSE}" class="qr-ob-collapse-btn" aria-expanded="${String(!isCollapsed)}" aria-controls="${Constants.ID_ONBOARDING_TOOLBAR}" title="${escapeAttr(collapseLabel)}" aria-label="${escapeAttr(collapseLabel)}">
+                    <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
+                </button>
+            </div>
         </div>
-        <div class="qr-ob-toolbar">
-            <div class="qr-ob-theme-field">
-                <i class="fa-solid fa-palette qr-ob-field-icon" aria-hidden="true"></i>
-                <select id="${Constants.ID_ONBOARDING_THEME_SELECT}" class="qr-ob-select" aria-label="${translate('UI 主题', 'qra_label_ui_theme')}">
-                    ${optionsHtml}
-                </select>
-            </div>
-            <div class="qr-ob-actions-grid">
-                <div class="qr-ob-popover-wrap">
-                    <button type="button" id="${Constants.ID_ONBOARDING_PANEL_BG_BTN}" class="qr-ob-chip-btn" aria-haspopup="menu" aria-expanded="false" data-bg-mode="${escapeAttr(currentBgMode)}" title="${translate('菜单面板背景', 'qra_card_panel_bg_title')}">
-                        <span class="qr-ob-chip-visual"></span>
-                        <span class="qr-ob-chip-label">${translate('面板背景', 'qra_onboarding_panel_bg')}</span>
-                        <i class="fa-solid fa-chevron-down qr-ob-chip-caret" aria-hidden="true"></i>
-                    </button>
-                    <div id="${Constants.ID_ONBOARDING_PANEL_BG_MENU}" class="qr-ob-icon-menu" role="menu">
-                        <div class="qr-ob-icon-option" data-bg-mode="${Constants.PANEL_BG_MODES.NONE}">
-                            <span class="qr-ob-icon-visual"></span>
-                            <span>${translate('不设置背景图（纯色背景）', 'qra_panel_bg_none_option')}</span>
-                        </div>
-                        <div class="qr-ob-icon-option" data-bg-mode="${Constants.PANEL_BG_MODES.CHARACTER}">
-                            <span class="qr-ob-icon-visual"></span>
-                            <span>${translate('当前角色卡作为背景图', 'qra_panel_bg_character_option')}</span>
-                        </div>
-                        <div class="qr-ob-icon-option" data-bg-mode="${Constants.PANEL_BG_MODES.USER}">
-                            <span class="qr-ob-icon-visual"></span>
-                            <span>${translate('当前User头像作为背景图', 'qra_panel_bg_user_option')}</span>
-                        </div>
-                        <div class="qr-ob-icon-option" data-bg-mode="${Constants.PANEL_BG_MODES.CUSTOM}">
-                            <span class="qr-ob-icon-visual"></span>
-                            <span>${translate('上传自定义图片（图床链接）', 'qra_panel_bg_custom_option')}</span>
-                        </div>
-                    </div>
+        <div id="${Constants.ID_ONBOARDING_TOOLBAR}" class="qr-ob-toolbar-collapse">
+            <div class="qr-ob-toolbar">
+                <div class="qr-ob-theme-field">
+                    <i class="fa-solid fa-palette qr-ob-field-icon" aria-hidden="true"></i>
+                    <select id="${Constants.ID_ONBOARDING_THEME_SELECT}" class="qr-ob-select" aria-label="${translate('UI 主题', 'qra_label_ui_theme')}">
+                        ${optionsHtml}
+                    </select>
                 </div>
-                <div class="qr-ob-popover-wrap">
-                    <button type="button" id="${Constants.ID_ONBOARDING_ICON_SOURCE}" class="qr-ob-chip-btn" aria-haspopup="menu" aria-expanded="false" title="${translate('切换图标来源', 'qra_onboarding_icon_tip')}">
-                        <span class="qr-ob-chip-visual"></span>
-                        <span class="qr-ob-chip-label">${translate('按钮图标', 'qra_onboarding_icon')}</span>
-                        <i class="fa-solid fa-chevron-down qr-ob-chip-caret" aria-hidden="true"></i>
-                    </button>
-                    <div id="${Constants.ID_ONBOARDING_ICON_MENU}" class="qr-ob-icon-menu" role="menu">
-                        <div class="qr-ob-icon-option" role="menuitemradio" aria-checked="false" data-source="character">
-                            <span class="qr-ob-icon-visual"></span>
-                            <span>${translate('当前角色卡', 'qra_onboarding_char_card')}</span>
-                        </div>
-                        <div class="qr-ob-icon-option" role="menuitemradio" aria-checked="false" data-source="user">
-                            <span class="qr-ob-icon-visual"></span>
-                            <span>${translate('当前User头像', 'qra_onboarding_user_avatar')}</span>
-                        </div>
-                        <div class="qr-ob-icon-option qr-ob-has-submenu" role="menuitemradio" aria-haspopup="menu" aria-expanded="false" aria-checked="false" data-source="builtin">
-                            <span class="qr-ob-icon-visual"></span>
-                            <span>${translate('内置图标', 'qra_onboarding_builtin')}</span>
-                            <i class="fa-solid fa-chevron-left qr-ob-icon-submenu-caret" aria-hidden="true"></i>
-                        </div>
-                        <div class="qr-ob-icon-option" role="menuitemradio" aria-checked="false" data-source="custom">
-                            <span class="qr-ob-icon-visual"></span>
-                            <span>${translate('自定义图标', 'qra_onboarding_custom')}</span>
+                <div class="qr-ob-actions-grid">
+                    <div class="qr-ob-popover-wrap">
+                        <button type="button" id="${Constants.ID_ONBOARDING_PANEL_BG_BTN}" class="qr-ob-chip-btn" aria-haspopup="menu" aria-expanded="false" data-bg-mode="${escapeAttr(currentBgMode)}" title="${translate('菜单面板背景', 'qra_card_panel_bg_title')}">
+                            <span class="qr-ob-chip-visual"></span>
+                            <span class="qr-ob-chip-label">${translate('面板背景', 'qra_onboarding_panel_bg')}</span>
+                            <i class="fa-solid fa-chevron-down qr-ob-chip-caret" aria-hidden="true"></i>
+                        </button>
+                        <div id="${Constants.ID_ONBOARDING_PANEL_BG_MENU}" class="qr-ob-icon-menu" role="menu">
+                            <div class="qr-ob-icon-option" data-bg-mode="${Constants.PANEL_BG_MODES.NONE}">
+                                <span class="qr-ob-icon-visual"></span>
+                                <span>${translate('不设置背景图（纯色背景）', 'qra_panel_bg_none_option')}</span>
+                            </div>
+                            <div class="qr-ob-icon-option" data-bg-mode="${Constants.PANEL_BG_MODES.CHARACTER}">
+                                <span class="qr-ob-icon-visual"></span>
+                                <span>${translate('当前角色卡作为背景图', 'qra_panel_bg_character_option')}</span>
+                            </div>
+                            <div class="qr-ob-icon-option" data-bg-mode="${Constants.PANEL_BG_MODES.USER}">
+                                <span class="qr-ob-icon-visual"></span>
+                                <span>${translate('当前User头像作为背景图', 'qra_panel_bg_user_option')}</span>
+                            </div>
+                            <div class="qr-ob-icon-option" data-bg-mode="${Constants.PANEL_BG_MODES.CUSTOM}">
+                                <span class="qr-ob-icon-visual"></span>
+                                <span>${translate('上传自定义图片（图床链接）', 'qra_panel_bg_custom_option')}</span>
+                            </div>
                         </div>
                     </div>
-                    <div id="${Constants.ID_ONBOARDING_ICON_BUILTIN_MENU}" class="qr-ob-icon-menu qr-ob-icon-submenu" role="menu" aria-label="${translate('内置图标', 'qra_onboarding_builtin')}">
-                        ${builtinOptionsHtml}
+                    <div class="qr-ob-popover-wrap">
+                        <button type="button" id="${Constants.ID_ONBOARDING_ICON_SOURCE}" class="qr-ob-chip-btn" aria-haspopup="menu" aria-expanded="false" title="${translate('切换图标来源', 'qra_onboarding_icon_tip')}">
+                            <span class="qr-ob-chip-visual"></span>
+                            <span class="qr-ob-chip-label">${translate('按钮图标', 'qra_onboarding_icon')}</span>
+                            <i class="fa-solid fa-chevron-down qr-ob-chip-caret" aria-hidden="true"></i>
+                        </button>
+                        <div id="${Constants.ID_ONBOARDING_ICON_MENU}" class="qr-ob-icon-menu" role="menu">
+                            <div class="qr-ob-icon-option" role="menuitemradio" aria-checked="false" data-source="character">
+                                <span class="qr-ob-icon-visual"></span>
+                                <span>${translate('当前角色卡', 'qra_onboarding_char_card')}</span>
+                            </div>
+                            <div class="qr-ob-icon-option" role="menuitemradio" aria-checked="false" data-source="user">
+                                <span class="qr-ob-icon-visual"></span>
+                                <span>${translate('当前User头像', 'qra_onboarding_user_avatar')}</span>
+                            </div>
+                            <div class="qr-ob-icon-option qr-ob-has-submenu" role="menuitemradio" aria-haspopup="menu" aria-expanded="false" aria-checked="false" data-source="builtin">
+                                <span class="qr-ob-icon-visual"></span>
+                                <span>${translate('内置图标', 'qra_onboarding_builtin')}</span>
+                                <i class="fa-solid fa-chevron-left qr-ob-icon-submenu-caret" aria-hidden="true"></i>
+                            </div>
+                            <div class="qr-ob-icon-option" role="menuitemradio" aria-checked="false" data-source="custom">
+                                <span class="qr-ob-icon-visual"></span>
+                                <span>${translate('自定义图标', 'qra_onboarding_custom')}</span>
+                            </div>
+                        </div>
+                        <div id="${Constants.ID_ONBOARDING_ICON_BUILTIN_MENU}" class="qr-ob-icon-menu qr-ob-icon-submenu" role="menu" aria-label="${translate('内置图标', 'qra_onboarding_builtin')}">
+                            ${builtinOptionsHtml}
+                        </div>
                     </div>
+                    <label class="qr-ob-toggle-chip${isPanelGlass ? ' is-checked' : ''}" title="${translate('菜单毛玻璃效果', 'qra_card_panel_glass_title')}">
+                        <input type="checkbox" id="${Constants.ID_ONBOARDING_GLASS_CHECK}" ${isPanelGlass ? 'checked' : ''}>
+                        <span class="qr-ob-toggle-indicator" aria-hidden="true"></span>
+                        <span class="qr-ob-chip-label">${translate('毛玻璃', 'qra_tag_glass')}</span>
+                    </label>
+                    <label class="qr-ob-toggle-chip${isBlur ? ' is-checked' : ''}" title="${translate('聊天背景模糊效果', 'qra_card_backdrop_title')}">
+                        <input type="checkbox" id="${Constants.ID_ONBOARDING_BLUR_CHECK}" ${isBlur ? 'checked' : ''}>
+                        <span class="qr-ob-toggle-indicator" aria-hidden="true"></span>
+                        <span class="qr-ob-chip-label">${translate('聊天背景模糊', 'qra_onboarding_blur')}</span>
+                    </label>
                 </div>
-                <label class="qr-ob-toggle-chip${isPanelGlass ? ' is-checked' : ''}" title="${translate('菜单毛玻璃效果', 'qra_card_panel_glass_title')}">
-                    <input type="checkbox" id="${Constants.ID_ONBOARDING_GLASS_CHECK}" ${isPanelGlass ? 'checked' : ''}>
-                    <span class="qr-ob-toggle-indicator" aria-hidden="true"></span>
-                    <span class="qr-ob-chip-label">${translate('毛玻璃', 'qra_tag_glass')}</span>
-                </label>
-                <label class="qr-ob-toggle-chip${isBlur ? ' is-checked' : ''}" title="${translate('聊天背景模糊效果', 'qra_card_backdrop_title')}">
-                    <input type="checkbox" id="${Constants.ID_ONBOARDING_BLUR_CHECK}" ${isBlur ? 'checked' : ''}>
-                    <span class="qr-ob-toggle-indicator" aria-hidden="true"></span>
-                    <span class="qr-ob-chip-label">${translate('聊天背景模糊', 'qra_onboarding_blur')}</span>
-                </label>
             </div>
         </div>
     `;
@@ -935,8 +1143,17 @@ function renderOnboardingHeader(menuContainer, settings) {
         }
     }, { capture: true, signal: abortCtrl.signal });
 
-    window.addEventListener('resize', closeAllOnboardingPopovers, { signal: abortCtrl.signal, passive: true });
-    window.visualViewport?.addEventListener('resize', closeAllOnboardingPopovers, { signal: abortCtrl.signal, passive: true });
+    const handleViewportChange = () => {
+        closeAllOnboardingPopovers();
+        syncOnboardingDesktopState(header);
+    };
+    window.addEventListener('resize', handleViewportChange, { signal: abortCtrl.signal, passive: true });
+    window.visualViewport?.addEventListener('resize', handleViewportChange, { signal: abortCtrl.signal, passive: true });
+    if (typeof window.matchMedia === 'function') {
+        const syncDesktopOnly = () => syncOnboardingDesktopState(header);
+        window.matchMedia('(pointer: coarse)').addEventListener?.('change', syncDesktopOnly, { signal: abortCtrl.signal });
+        window.matchMedia('(hover: none)').addEventListener?.('change', syncDesktopOnly, { signal: abortCtrl.signal });
+    }
 
     // 2. 聊天背景模糊实时预览
     const blurCheck = document.getElementById(Constants.ID_ONBOARDING_BLUR_CHECK);
@@ -953,13 +1170,21 @@ function renderOnboardingHeader(menuContainer, settings) {
         saveSettings();
     });
 
-    // 3. 完成按钮
-    const btnDone = document.getElementById(Constants.ID_ONBOARDING_BTN_DONE);
-    btnDone.addEventListener('click', () => {
-        // 标记为已完成
-        settings.onboardingHeaderVersion = Constants.ONBOARDING_HEADER_VERSION;
-        settings.firstTimeSetupPending = false;
-        saveSettings(); // 保存最终结果
+    // 2.5 折叠 / 展开按钮
+    const btnCollapse = document.getElementById(Constants.ID_ONBOARDING_BTN_COLLAPSE);
+    btnCollapse?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const nextCollapsed = !header.classList.contains('is-collapsed');
+        settings.onboardingHeaderCollapsed = nextCollapsed;
+        if (nextCollapsed) {
+            closeAllOnboardingPopovers();
+            closeAllSettingsSelects();
+        }
+        applyOnboardingCollapsedState(header, nextCollapsed);
+        saveSettings();
+    });
+
+    activeOnboardingCleanup = () => {
         abortCtrl.abort();
         closeAllOnboardingPopovers();
         closeAllSettingsSelects();
@@ -967,18 +1192,28 @@ function renderOnboardingHeader(menuContainer, settings) {
         iconMenu.remove();
         iconBuiltinMenu.remove();
         panelBgMenu.remove();
+    };
 
-        if (window.toastr) {
-            window.toastr.success(
-                translate('后续您可在【酒馆拓展页面--->QR助手--->UI主题】中再次进行调整。', 'qra_onboarding_done_toast'),
-                translate('设置已完成', 'qra_onboarding_complete_title'),
-                {
-                    timeOut: 5000,
-                    positionClass: 'toast-top-center',
-                    preventDuplicates: true,
-                },
-            );
-        }
+    // 3. 完成按钮
+    const btnDone = document.getElementById(Constants.ID_ONBOARDING_BTN_DONE);
+    let doneClicked = false;
+    btnDone.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (doneClicked) return;
+        doneClicked = true;
+        btnDone.disabled = true;
+
+        // 标记为已完成，并同步关闭设置页中的「快速外观设置」开关
+        settings.showQuickAppearanceHeader = false;
+        settings.onboardingHeaderVersion = Constants.ONBOARDING_HEADER_VERSION;
+        settings.firstTimeSetupPending = false;
+        saveSettings(); // 保存最终结果
+        syncAppearanceControls('onboarding');
+
+        cleanupOnboardingResources();
+
+        // 显示自定义完成设置弹窗（不再使用 toastr）
+        showOnboardingCompleteModal();
 
         // 移除 Header 动画
         header.style.transition = 'opacity 0.2s';
@@ -986,7 +1221,9 @@ function renderOnboardingHeader(menuContainer, settings) {
         setTimeout(() => {
             header.remove();
             // 重新计算一次布局高度位置，因为去掉了头部高度变了
-            updateMenuVisibilityUI();
+            if (sharedState.menuVisible) {
+                updateMenuVisibilityUI();
+            }
         }, 200);
     });
 }

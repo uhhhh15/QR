@@ -15,6 +15,8 @@ const DEFAULT_SETTINGS = {
     enabled: true,
     firstTimeSetupPending: true, // 标记是否需要显示首次设置栏
     onboardingHeaderVersion: 0, // 已看过的首次设置栏版本；0 = 从未看过
+    showQuickAppearanceHeader: false, // 是否在菜单面板顶部常驻显示「快速外观设置」栏
+    onboardingHeaderCollapsed: false, // 「快速外观设置」栏是否处于折叠状态
     iconType: Constants.ICON_TYPES.STAR,
     customIconUrl: '',
     faIconCode: '',
